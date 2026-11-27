@@ -30,6 +30,11 @@ class Direction extends Model
         return $this->hasMany(Activity::class);
     }
 
+    public function activityCategories(): HasMany
+    {
+        return $this->hasMany(ActivityCategory::class);
+    }
+
     public function canBeAccessedBy(User $user): bool
     {
         return $user->canAccessDirection($this);

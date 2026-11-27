@@ -138,6 +138,92 @@ final class AdminAccountWorkspaceTest extends TestCase
             ->assertDontSeeText($session->session_key_hash);
     }
 
+    public function test_admin_can_view_only_a_users_active_sessions(): void
+    {
+        $admin = $this->makeUser(Role::ADMIN, 'sessions-admin@example.test');
+        $target = $this->makeUser(Role::SG, 'sessions-target@example.test', 'ACTIVE', [
+            'firstname' => 'Aline',
+            'name' => 'Martin',
+        ]);
+        $activeSession = $this->makeSession($target, 'active-session-hash');
+        $activeSession->update([
+            'browser' => 'Google Chrome',
+            'device_type' => 'DESKTOP',
+            'operating_system' => 'Windows',
+            'ip_address' => '192.0.2.10',
+        ]);
+        $revokedSession = $this->makeSession($target, 'revoked-session-hash');
+        $revokedSession->update([
+            'status' => 'REVOKED',
+            'browser' => 'Mozilla Firefox',
+        ]);
+        $otherUser = $this->makeUser(Role::SG, 'other-sessions@example.test');
+        $otherSession = $this->makeSession($otherUser, 'other-active-session-hash');
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee(route('admin.users.sessions.index', $target), false)
+            ->assertSeeText('Sessions actives');
+
+        $this->get(route('admin.users.sessions.index', $target))
+            ->assertOk()
+            ->assertSeeText('Sessions actives')
+            ->assertSeeText('Google Chrome')
+            ->assertSeeText('192.0.2.10')
+            ->assertDontSeeText('Mozilla Firefox')
+            ->assertDontSeeText($otherSession->ip_address);
+    }
+
+    public function test_admin_can_revoke_one_active_session_without_affecting_other_sessions(): void
+    {
+        $admin = $this->makeUser(Role::ADMIN, 'revoke-one-session-admin@example.test');
+        $target = $this->makeUser(Role::SG, 'revoke-one-session-target@example.test');
+        $sessionToRevoke = $this->makeSession($target, 'session-to-revoke-hash');
+        $sessionToRevoke->update(['ip_address' => '192.0.2.20']);
+        $otherSession = $this->makeSession($target, 'other-target-session-hash');
+        $otherSession->update(['ip_address' => '192.0.2.21']);
+        $otherUser = $this->makeUser(Role::SG, 'revoke-one-session-other@example.test');
+        $otherUsersSession = $this->makeSession($otherUser, 'other-users-session-hash');
+
+        $response = $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($admin)
+            ->from(route('admin.users.sessions.index', $target))
+            ->patch(route('admin.users.revoke-session', [$target, $sessionToRevoke->id]));
+
+        $response
+            ->assertRedirect(route('admin.users.sessions.index', $target))
+            ->assertSessionHas('status', 'La session a été révoquée.');
+
+        $this->assertSame('REVOKED', $sessionToRevoke->fresh()->status);
+        $this->assertNotNull($sessionToRevoke->fresh()->revoked_at);
+        $this->assertSame('ACTIVE', $otherSession->fresh()->status);
+        $this->assertSame('ACTIVE', $otherUsersSession->fresh()->status);
+
+        $this->get(route('admin.users.sessions.index', $target))
+            ->assertOk()
+            ->assertSeeText('La session a été révoquée.')
+            ->assertDontSeeText('192.0.2.20')
+            ->assertSeeText('192.0.2.21');
+    }
+
+    public function test_admin_cannot_revoke_a_session_belonging_to_another_user(): void
+    {
+        $admin = $this->makeUser(Role::ADMIN, 'cross-user-revoke-admin@example.test');
+        $target = $this->makeUser(Role::SG, 'cross-user-revoke-target@example.test');
+        $otherUser = $this->makeUser(Role::SG, 'cross-user-revoke-other@example.test');
+        $otherUsersSession = $this->makeSession($otherUser, 'cross-user-session-hash');
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($admin)
+            ->patch(route('admin.users.revoke-session', [$target, $otherUsersSession->id]))
+            ->assertRedirect(route('admin.users.sessions.index', $target))
+            ->assertSessionHas('status', 'La session est introuvable ou déjà révoquée.');
+
+        $this->assertSame('ACTIVE', $otherUsersSession->fresh()->status);
+    }
+
     public function test_admin_can_create_and_update_users_through_the_existing_service(): void
     {
         $admin = $this->makeUser(Role::ADMIN, 'create-edit-admin@example.test');
@@ -339,6 +425,7 @@ final class AdminAccountWorkspaceTest extends TestCase
         $this->get(route('admin.account-requests.show', $request))->assertForbidden();
         $this->get(route('admin.users.index'))->assertForbidden();
         $this->get(route('admin.users.show', $target))->assertForbidden();
+        $this->get(route('admin.users.sessions.index', $target))->assertForbidden();
         $this->get(route('admin.users.create'))->assertForbidden();
         $session = $this->makeSession($target, hash('sha256', 'forbidden-session'));
         $this->patch(route('admin.users.revoke-sessions', $target))->assertForbidden();
@@ -349,6 +436,8 @@ final class AdminAccountWorkspaceTest extends TestCase
     {
         $this->get(route('admin.account-requests.index'))->assertRedirect(route('login'));
         $this->get(route('admin.users.index'))->assertRedirect(route('login'));
+        $user = $this->makeUser(Role::SG, 'guest-session-list@example.test');
+        $this->get(route('admin.users.sessions.index', $user))->assertRedirect(route('login'));
         $user = $this->makeUser(Role::SG, 'guest-force-logout@example.test');
         $this->patch(route('admin.users.revoke-sessions', $user))->assertRedirect(route('login'));
     }
@@ -428,6 +517,7 @@ final class AdminAccountWorkspaceTest extends TestCase
             'ip_address' => '127.0.0.1',
             'device_type' => 'DESKTOP',
             'operating_system' => 'Windows',
+            'browser' => 'Google Chrome',
             'status' => 'ACTIVE',
             'connected_at' => now(),
             'last_activity_at' => now(),

@@ -1,11 +1,17 @@
 <?php
- 
+
 use App\Http\Controllers\AccountRequestController;
+use App\Http\Controllers\Activity\ActivityController;
 use App\Http\Controllers\Admin\AccountRequestController as AdminAccountRequestController;
+use App\Http\Controllers\Admin\CategorieController;
+use App\Http\Controllers\Admin\DashboardConctroller as DashboardController;
 use App\Http\Controllers\Admin\DirectionController as AdminDirectionController;
 use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Directeur\DirecteurController as DirectorController;
+use App\Http\Controllers\ExerciceConnexionController;
+use App\Http\Controllers\SecretariatGeneral\SecretariatGeneralController as SGController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -53,30 +59,92 @@ Route::middleware('auth')->group(function () {
         };
     })->name('dashboard');
 
+    Route::get('/directeur', [DirectorController::class, 'index'])->middleware('can:director')->name('director.dashboard');
 
-    Route::get('/sg', function (Request $request): View {
-        return view('dashboard.role-home', [
-            'user' => $request->user(),
-            'pageTitle' => 'Accueil du Secrétariat général',
-            'roleLabel' => 'Secrétariat général',
-        ]);
-    })->middleware('can:sg')->name('sg.dashboard');
+    Route::get('/sg', [SGController::class, 'index'])->middleware('can:sg')->name('sg.dashboard');
 
-    Route::get('/directeur', function (Request $request): View {
-        return view('dashboard.role-home', [
-            'user' => $request->user(),
-            'pageTitle' => 'Accueil de la direction',
-            'roleLabel' => 'Directeur',
-        ]);
-    })->middleware('can:director')->name('director.dashboard');
+    // Routes du secrétaire générales
+    Route::get('/sg/directions', [SGController::class, 'directionsIndex'])
+        ->middleware('can:sg')
+        ->name('sg.directions.index');
+
+    Route::get('/sg/directions/{directionSelected}', [SGController::class, 'show'])
+        ->middleware('can:sg')
+        ->name('sg.directions.show');
+
+    Route::get('/sg/directions/{direction}/activities/create', [ActivityController::class, 'create'])
+        ->middleware('can:sg')
+        ->name('sg.activities.create');
+
+    Route::post('/sg/directions/{direction}/activities', [ActivityController::class, 'store'])
+        ->middleware('can:sg')
+        ->name('sg.activities.store');
+
+    Route::get('/sg/directions/{direction}/activities/{activity_id}/edit', [ActivityController::class, 'updateSgFormulaire'])
+        ->middleware('can:sg')
+        ->name('sg.activities.updateFormulaire');
+
+    Route::put('/sg/directions/{direction}/activities/{activity_id}', [ActivityController::class, 'updateSg'])
+        ->middleware('can:sg')
+        ->name('sg.activities.update');
+
+    Route::post('/sg/directions/{direction}/activities/{activity_id}/publish', [ActivityController::class, 'publishSg'])
+        ->middleware('can:sg')
+        ->name('sg.activities.publish');
+
+    Route::patch('/sg/directions/{direction}/activities/{activity_id}/archive', [ActivityController::class, 'archiveSg'])
+        ->middleware('can:sg')
+        ->name('sg.activities.archive');
+
+    Route::delete('/sg/directions/{direction}/activities/{activity_id}', [ActivityController::class, 'deleteSg'])
+        ->middleware('can:sg')
+        ->name('sg.activities.delete');
+
+    // Routes pour le directeur
+    Route::get('/director/activities', [DirectorController::class, 'activities'])
+        ->middleware('can:director')
+        ->name('director.activities.index');
+
+    Route::get('/director/activities/archived', [DirectorController::class, 'archivedActivities'])
+        ->middleware('can:director')
+        ->name('director.archives.index');
+
+    Route::get('/director/activities/create', [ActivityController::class, 'create'])
+        ->middleware('can:director')
+        ->name('director.activities.create');
+
+    Route::post('/director/activities', [ActivityController::class, 'store'])
+        ->middleware('can:director')
+        ->name('director.activities.store');
+
+    Route::get('/director/activities/{activity_id}/update', [ActivityController::class, 'updateFormulaire'])
+        ->middleware('can:director')
+        ->name('director.activities.updateFormulaire');
+
+    Route::put('/director/activities/{activity_id}', [ActivityController::class, 'update'])
+        ->middleware('can:director')
+        ->name('director.activities.update');
+
+    Route::post('/director/activities/{activity_id}/publish', [ActivityController::class, 'publish'])
+        ->middleware('can:director')
+        ->name('director.activities.publish');
+
+    Route::patch('/director/activities/{activity_id}/archive', [ActivityController::class, 'archive'])
+        ->middleware('can:director')
+        ->name('director.activities.archive');
+
+    Route::patch('/director/activities/{activity_id}/unarchive', [ActivityController::class, 'unarchive'])
+        ->middleware('can:director')
+        ->name('director.activities.unarchive');
+
+    Route::delete('/director/activities/{activity_id}', [ActivityController::class, 'delete'])
+        ->middleware('can:director')
+        ->name('director.activities.delete');
+
 });
 
 Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', function (Request $request): View {
-        return view('admin.dashboard', [
-            'user' => $request->user(),
-        ]);
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'redirectionDashboard'])->name('dashboard');
 
     Route::get('/groups', [AdminGroupController::class, 'index'])->name('groups.index');
     Route::get('/groups/create', [AdminGroupController::class, 'create'])->name('groups.create');
@@ -94,23 +162,29 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
     Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
     Route::get('/users/{user}', [AdminUserController::class, 'show'])->name('users.show');
+    Route::get('/users/{user}/sessions', [AdminUserController::class, 'sessions'])->name('users.sessions.index');
     Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/activate', [AdminUserController::class, 'activate'])->name('users.activate');
     Route::patch('/users/{user}/deactivate', [AdminUserController::class, 'deactivate'])->name('users.deactivate');
     Route::patch('/users/{user}/revoke-sessions', [AdminUserController::class, 'revokeSessions'])->name('users.revoke-sessions');
+    Route::patch('/users/{user}/sessions/{session}/revoke', [AdminUserController::class, 'revokeSession'])->name('users.revoke-session');
 
     Route::get('/account-requests', [AdminAccountRequestController::class, 'index'])->name('account-requests.index');
     Route::get('/account-requests/{accountRequest}', [AdminAccountRequestController::class, 'show'])->name('account-requests.show');
     Route::post('/account-requests/{accountRequest}/approve', [AdminAccountRequestController::class, 'approve'])->name('account-requests.approve');
     Route::post('/account-requests/{accountRequest}/reject', [AdminAccountRequestController::class, 'reject'])->name('account-requests.reject');
+
+    Route::get('/categories', [CategorieController::class, 'index'])->name('categories.index');
+    Route::get('/categories/create', [CategorieController::class, 'create'])->name('categories.create');
+    Route::post('/categories', [CategorieController::class, 'store'])->name('categories.store');
+    Route::get('/categories/{category}/edit', [CategorieController::class, 'edit'])->name('categories.edit');
+    Route::put('/categories/{category}', [CategorieController::class, 'update'])->name('categories.update');
 });
 
-
 // Exercice de route
-Route::get('/exercice/connexion',[App\Http\Controllers\ExerciceConnexionController::class,'formulaire'])->name('exercice.connexion');
-Route::post('/exercice/connexion',[App\Http\Controllers\ExerciceConnexionController::class,'connecter'])->name('exercice.connecter');
-Route::get('/exercice/accueil',[App\Http\Controllers\ExerciceConnexionController::class,'accueil'])->name('exercice.accueil');
-Route::post('/exercice/deconnexion',[App\Http\Controllers\ExerciceConnexionController::class,'deconnecter'])->name('exercice.deconnexion');
-Route::post('/exercice/rechercher',[App\Http\Controllers\ExerciceConnexionController::class,'rechercher'])->name('exercice.rechercher');
-
+Route::get('/exercice/connexion', [ExerciceConnexionController::class, 'formulaire'])->name('exercice.connexion');
+Route::post('/exercice/connexion', [ExerciceConnexionController::class, 'connecter'])->name('exercice.connecter');
+Route::get('/exercice/accueil', [ExerciceConnexionController::class, 'accueil'])->name('exercice.accueil');
+Route::post('/exercice/deconnexion', [ExerciceConnexionController::class, 'deconnecter'])->name('exercice.deconnecter');
+Route::post('/exercice/rechercher', [ExerciceConnexionController::class, 'rechercher'])->name('exercice.rechercher');

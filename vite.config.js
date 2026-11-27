@@ -10,6 +10,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/css/meh.css',
+                'resources/css/calendar.css',
                 'resources/js/app.js',
             ],
             refresh: true,

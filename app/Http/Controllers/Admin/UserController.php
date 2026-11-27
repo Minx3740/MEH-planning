@@ -66,6 +66,22 @@ class UserController extends Controller
         ]);
     }
 
+    public function sessions(User $user): View
+    {
+        $this->authorize('view', $user);
+
+        $sessions = $user->sessions()
+            ->where('status', 'ACTIVE')
+            ->orderByDesc('last_activity_at')
+            ->orderByDesc('connected_at')
+            ->get();
+
+        return view('admin.users.sessions', [
+            'user' => $user,
+            'sessions' => $sessions,
+        ]);
+    }
+
     public function create(): View
     {
         $this->authorize('create', User::class);
@@ -146,7 +162,8 @@ class UserController extends Controller
         return redirect()->route('admin.users.show', $user)->with('status', 'Le compte a été désactivé.');
     }
 
-    public function revokeSessions(Request $request, User $user, UserAccountService $userAccountService): RedirectResponse
+    public function revokeSessions(Request $request, User $user,
+        UserAccountService $userAccountService): RedirectResponse
     {
         $this->authorize('revokeSessions', $user);
 
@@ -159,5 +176,24 @@ class UserController extends Controller
         };
 
         return redirect()->route('admin.users.show', $user)->with('status', $message);
+    }
+
+    public function revokeSession(
+        Request $request,
+        User $user,
+        string $sessionId,
+        UserAccountService $userAccountService,
+    ): RedirectResponse {
+        $this->authorize('revokeSessions', $user);
+
+        $revoked = $userAccountService->revokeSession($user, $sessionId);
+
+        $message = $revoked
+            ? 'La session a été révoquée.'
+            : 'La session est introuvable ou déjà révoquée.';
+
+        return redirect()
+            ->route('admin.users.sessions.index', $user)
+            ->with('status', $message);
     }
 }

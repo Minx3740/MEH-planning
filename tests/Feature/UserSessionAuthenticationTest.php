@@ -35,6 +35,24 @@ final class UserSessionAuthenticationTest extends TestCase
         $this->assertSame(hash('sha256', session()->getId()), $sessionRecord->session_key_hash);
     }
 
+    public function test_login_records_a_normalized_browser_name(): void
+    {
+        $user = $this->makeUser();
+
+        $this->withHeader(
+            'User-Agent',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+        )->post('/connexion', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect('/');
+
+        $this->assertDatabaseHas('user_sessions', [
+            'user_id' => $user->id,
+            'browser' => 'Microsoft Edge',
+        ]);
+    }
+
     public function test_user_cannot_login_with_invalid_credentials(): void
     {
         $user = $this->makeUser();

@@ -1,11 +1,14 @@
 @props([
     'user',
     'sectionLabel',
+    'perimeterLabel',
     'items',
 ])
 
 <header class="app-topbar">
-    <span class="app-topbar-context">MEH / {{ $sectionLabel }}</span>
+    <span class="app-topbar-context">
+        MEH / {{ $sectionLabel }} / {{ $perimeterLabel }}
+    </span>
 
     <details class="app-mobile-navigation">
         <summary>Navigation</summary>

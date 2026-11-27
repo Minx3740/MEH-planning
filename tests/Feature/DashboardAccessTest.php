@@ -4,6 +4,10 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Middleware\TrackUserSession;
+use App\Models\Activity;
+use App\Models\ActivityCategory;
+use App\Models\Direction;
+use App\Models\Group;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserSession;
@@ -61,7 +65,10 @@ final class DashboardAccessTest extends TestCase
         string $dashboardRoute,
         string $expectedHeading,
     ): void {
-        $user = $this->makeUser($roleCode);
+        $direction = $roleCode === 'DIRECTEUR'
+            ? $this->makeDirection('Direction '.$roleCode)
+            : null;
+        $user = $this->makeUser($roleCode, $direction);
 
         $this->withoutMiddleware(TrackUserSession::class)
             ->post(route('login.store'), [
@@ -76,6 +83,140 @@ final class DashboardAccessTest extends TestCase
         $this->get(route($dashboardRoute))
             ->assertOk()
             ->assertSeeText($expectedHeading);
+    }
+
+    public function test_director_dashboard_only_lists_activities_from_their_direction(): void
+    {
+        $direction = $this->makeDirection('Direction Alpha');
+        $otherDirection = $this->makeDirection('Direction Beta');
+        $director = $this->makeUser(
+            'DIRECTEUR',
+            $direction,
+            'director.alpha@example.test',
+            'Alex',
+            'Martin',
+        );
+        $otherDirector = $this->makeUser(
+            'DIRECTEUR',
+            $otherDirection,
+            'director.beta@example.test',
+            'Camille',
+            'Durand',
+        );
+        $category = ActivityCategory::query()->create([
+            'direction_id' => $direction->id,
+            'name' => 'Catégorie bleu',
+            'color' => '#2B6CB0',
+            'is_active' => true,
+        ]);
+
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'category_id' => $category->id,
+            'title' => 'Activité de la direction Alpha',
+            'status' => 'DRAFT',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $otherDirection->id,
+            'created_by' => $otherDirector->id,
+            'title' => 'Activité de la direction Beta',
+            'status' => 'DRAFT',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Activité archivée',
+            'status' => 'ARCHIVED',
+            'archived_at' => now(),
+        ]);
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($director)
+            ->get(route('director.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Accueil de la direction')
+            ->assertSeeText('Voir les activités')
+            ->assertSee('href="'.route('director.activities.index').'"', false)
+            ->assertDontSeeText('Activité de la direction Alpha');
+
+        $this->get(route('director.activities.index'))
+            ->assertOk()
+            ->assertSeeText('Activité de la direction Alpha')
+            ->assertSeeText('Catégorie bleu')
+            ->assertSee('background-color:#2B6CB0', false)
+            ->assertDontSeeText('Activité de la direction Beta')
+            ->assertDontSeeText('Activité archivée')
+            ->assertSeeText('Espace directeur')
+            ->assertSeeText('Brouillons')
+            ->assertSeeText('Publier')
+            ->assertSeeText('Reporter')
+            ->assertSeeText('Modifier')
+            ->assertSeeText('Archiver')
+            ->assertSee('disabled', false);
+    }
+
+    public function test_sg_dashboard_shows_active_directors_and_direction_activity(): void
+    {
+        $direction = $this->makeDirection('Direction Administration');
+        $activeDirector = $this->makeUser(
+            'DIRECTEUR',
+            $direction,
+            'director.active@example.test',
+            'Awa',
+            'Traoré',
+        );
+        $inactiveDirector = $this->makeUser(
+            'DIRECTEUR',
+            $direction,
+            'director.inactive@example.test',
+            'Nina',
+            'Diallo',
+        );
+        $inactiveDirector->update(['status' => 'INACTIVE']);
+        $this->makeUser(
+            'ADMIN',
+            $direction,
+            'admin.direction@example.test',
+            'Moussa',
+            'Koné',
+        );
+        $sg = $this->makeUser('SG');
+
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $activeDirector->id,
+            'title' => 'Réunion de coordination',
+            'status' => 'PUBLISHED',
+        ]);
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($sg)
+            ->get(route('sg.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Accueil du Secrétariat général')
+            ->assertSeeText('Voir les directions')
+            ->assertSee('href="'.route('sg.directions.index').'"', false)
+            ->assertDontSeeText('Direction Administration');
+
+        $this->get(route('sg.directions.index'))
+            ->assertOk()
+            ->assertSeeText('Direction Administration')
+            ->assertSeeText('Awa Traoré')
+            ->assertDontSeeText('Nina Diallo')
+            ->assertDontSeeText('Moussa Koné')
+            ->assertSeeText('1 activité(s)');
+
+        $this->get(route('sg.directions.show', $direction))
+            ->assertOk()
+            ->assertSeeText('Réunion de coordination')
+            ->assertSeeText('Awa Traoré')
+            ->assertSeeText('Ajouter une activité')
+            ->assertSeeText('Publier')
+            ->assertSeeText('Reporter')
+            ->assertSeeText('Modifier')
+            ->assertSeeText('Archiver')
+            ->assertSee('disabled', false);
     }
 
     /**
@@ -165,8 +306,13 @@ final class DashboardAccessTest extends TestCase
         ]);
     }
 
-    private function makeUser(string $roleCode): User
-    {
+    private function makeUser(
+        string $roleCode,
+        ?Direction $direction = null,
+        ?string $email = null,
+        ?string $firstname = null,
+        ?string $name = null,
+    ): User {
         $role = Role::query()->create([
             'code' => $roleCode,
             'name' => $roleCode,
@@ -175,12 +321,22 @@ final class DashboardAccessTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->id,
-            'direction_id' => null,
-            'name' => 'MEH',
-            'firstname' => 'Test '.$roleCode,
-            'email' => strtolower($roleCode).'.dashboard@example.test',
+            'direction_id' => $direction?->id,
+            'name' => $name ?? 'MEH',
+            'firstname' => $firstname ?? 'Test '.$roleCode,
+            'email' => $email ?? strtolower($roleCode).'.dashboard@example.test',
             'password' => 'Login-Test-Password-2026!',
             'status' => 'ACTIVE',
+        ]);
+    }
+
+    private function makeDirection(string $name): Direction
+    {
+        $group = Group::query()->create(['name' => 'Groupe de '.$name]);
+
+        return Direction::query()->create([
+            'group_id' => $group->id,
+            'name' => $name,
         ]);
     }
 }

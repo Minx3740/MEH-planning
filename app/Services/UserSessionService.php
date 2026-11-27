@@ -32,6 +32,7 @@ class UserSessionService
             'ip_address' => $request->ip(),
             'device_type' => $this->detectDeviceType($request),
             'operating_system' => $this->detectOperatingSystem($request),
+            'browser' => $this->detectBrowser($request),
             'status' => 'ACTIVE',
             'connected_at' => $userSession->connected_at ?? now(),
             'last_activity_at' => now(),
@@ -142,6 +143,24 @@ class UserSessionService
             Str::contains($agent, ['iphone', 'ipad', 'ios']) => 'iOS',
             Str::contains($agent, 'mac os') => 'macOS',
             Str::contains($agent, 'linux') => 'Linux',
+            default => null,
+        };
+    }
+
+    /**
+     * Détermine le navigateur à partir du User-Agent.
+     */
+    private function detectBrowser(Request $request): ?string
+    {
+        $agent = Str::lower($request->userAgent() ?? '');
+
+        return match (true) {
+            Str::contains($agent, ['edg/', 'edga/', 'edgios/']) => 'Microsoft Edge',
+            Str::contains($agent, ['opr/', 'opera']) => 'Opera',
+            Str::contains($agent, 'samsungbrowser/') => 'Samsung Internet',
+            Str::contains($agent, 'firefox/') => 'Mozilla Firefox',
+            Str::contains($agent, ['chrome/', 'chromium/']) => 'Google Chrome',
+            Str::contains($agent, 'safari/') => 'Safari',
             default => null,
         };
     }

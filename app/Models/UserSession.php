@@ -13,6 +13,7 @@ class UserSession extends Model
         'ip_address',
         'device_type',
         'operating_system',
+        'browser',
         'status',
         'connected_at',
         'last_activity_at',

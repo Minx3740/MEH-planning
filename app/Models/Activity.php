@@ -13,6 +13,7 @@ class Activity extends Model
 
     protected $fillable = [
         'direction_id',
+        'category_id',
         'created_by',
         'title',
         'description',
@@ -41,6 +42,11 @@ class Activity extends Model
     public function direction(): BelongsTo
     {
         return $this->belongsTo(Direction::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ActivityCategory::class, 'category_id');
     }
 
     public function creator(): BelongsTo

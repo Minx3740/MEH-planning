@@ -77,6 +77,7 @@
                         <th scope="col">Rôle</th>
                         <th scope="col">Direction</th>
                         <th scope="col">Statut</th>
+                        <th scope="col">Sessions actives</th>
                         <th scope="col">Créé le</th>
                         <th scope="col">Actions</th>
                     </tr>
@@ -98,6 +99,12 @@
                                 @else
                                     <span class="app-status-badge app-status-badge--inactive">Désactivé</span>
                                 @endif
+                            </td>
+                            <td>
+                                <a
+                                    href="{{ route('admin.users.sessions.index', $user) }}"
+                                    aria-label="Voir les {{ $user->active_sessions_count }} sessions actives de {{ $user->firstname }} {{ $user->name }}"
+                                >{{ $user->active_sessions_count }}</a>
                             </td>
                             <td>{{ $user->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
                             <td>
@@ -182,4 +189,5 @@
             {{ $users->links() }}
         </div>
     @endif
+
 </x-layouts.app>

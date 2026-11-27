@@ -1,53 +1,26 @@
+import './calendar';
 
-import { Calendar } from 'fullcalendar';
+document.addEventListener('input', (event) => {
+    const colorInput = event.target;
 
-import dayGridPlugin from 'fullcalendar/daygrid';
-import timeGridPlugin from 'fullcalendar/timegrid';
-import listPlugin from 'fullcalendar/list';
-import interactionPlugin from 'fullcalendar/interaction';
-
-import 'fullcalendar/skeleton.css';
-import frLocale from 'fullcalendar/locales/fr';
-
-document.addEventListener('DOMContentLoaded', () => {
-    const calendarElement = document.getElementById('calendar');
-
-    if (!calendarElement) {
+    if (!(colorInput instanceof HTMLInputElement) || !colorInput.matches('[data-category-color-input]')) {
         return;
     }
-    const calendar = new Calendar(calendarElement, {
-        plugins: [
-            dayGridPlugin,
-            timeGridPlugin,
-            listPlugin,
-            interactionPlugin,
-        ],
-        
-        locales: [frLocale],
-        locale: 'fr',
-        firstDay: 1,
-        initialView: 'dayGridMonth',
-        height: 'auto',
 
-        headerToolbar: {
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth',
-        },
+    const preview = document.querySelector('[data-category-color-preview]');
 
-        buttonText: {
-            today: "Aujourd'hui",
-            month: 'Mois',
-            week: 'Semaine',
-            day: 'Jour',
-            list: 'Liste',
-        },
+    if (!(preview instanceof HTMLElement)) {
+        return;
+    }
 
-        events: [],
+    const colorValue = document.querySelector('[data-category-color-value]');
 
-        selectable: true,
-        editable: false,
-    });
+    if (!(colorValue instanceof HTMLInputElement)) {
+        return;
+    }
 
-    calendar.render();
+    colorValue.value = colorInput.value;
+    preview.style.backgroundColor = colorInput.value;
+    preview.textContent = colorInput.value.toUpperCase();
+    preview.setAttribute('aria-label', `Aperçu de la couleur ${colorInput.value}`);
 });

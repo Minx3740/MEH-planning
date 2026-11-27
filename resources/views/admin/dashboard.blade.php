@@ -1,8 +1,26 @@
 <x-layouts.app
     title="Tableau de bord"
     eyebrow="Espace d'administration"
-    :description="'Bienvenue, '.$user->firstname.'. Retrouvez ici les accès aux modules administratifs disponibles.'"
->
+    :description=null>
+
+    <section aria-labelledby="statistic-title">
+        <h2 class="app-section-heading" id="statistic-title">Statistiques globales des utilisateurs</h2>
+        <div class="dashboard-stat-grid" aria-label="Résumé des utilisateurs">
+            <article class="dashboard-stat-card">
+                <span class="dashboard-stat-card__label">Utilisateurs total</span>
+                <strong>{{ number_format($userTotal) }}</strong>
+            </article>
+            <article class="dashboard-stat-card">
+                <span class="dashboard-stat-card__label">Utilisateurs actifs</span>
+                <strong>{{ number_format($user_actif) }}</strong>
+            </article>
+            <article class="dashboard-stat-card">
+                <span class="dashboard-stat-card__label">Utilisateurs désactivés</span>
+                <strong>{{ $user_inactif === 0 ? 'Aucun' : number_format($user_inactif) }}</strong>
+            </article>
+        </div>
+    </section>
+
     <section aria-labelledby="modules-title">
         <h2 class="app-section-heading" id="modules-title">Modules</h2>
         <div class="app-module-grid">
@@ -32,6 +50,14 @@
                 <p>Ce module n'est pas encore disponible.</p>
                 <span class="app-module-status">À venir</span>
             </article>
+            <article class="app-module-card" aria-label="Catégorie">
+                <h2>Catégories</h2>
+                <p>Créer les catégories globales.</p>
+                <div class ="app-module-action">
+                    <a href="{{ route('admin.categories.index') }}">Accéder au module</a>
+                </div>
+
+        </article>
         </div>
     </section>
 </x-layouts.app>

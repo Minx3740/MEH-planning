@@ -45,4 +45,17 @@ class ActivityPolicy
     {
         return $this->update($user, $activity);
     }
+
+    public function manage(User $user, Activity $activity): bool
+    {
+        if ($user->isSg()) {
+            return (int) $activity->created_by === (int) $user->getKey();
+        }
+
+        if ($user->isDirector()) {
+            return $user->canAccessDirection($activity->direction_id);
+        }
+
+        return false;
+    }
 }

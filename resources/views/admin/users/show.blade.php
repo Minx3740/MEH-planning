@@ -55,7 +55,11 @@
             </div>
             <div>
                 <dt>Sessions actives</dt>
-                <dd>{{ $user->active_sessions_count }}</dd>
+                <dd>
+                    <a href="{{ route('admin.users.sessions.index', $user) }}">
+                        {{ $user->active_sessions_count }} — Voir les sessions
+                    </a>
+                </dd>
             </div>
         </dl>
     </section>

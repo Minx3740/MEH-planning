@@ -46,6 +46,11 @@ return [
                     'label' => 'Accueil',
                     'route' => 'sg.dashboard',
                 ],
+                [
+                    'label' => 'Voir les directions',
+                    'route' => 'sg.directions.index',
+                    'active' => 'sg.directions.*',
+                ],
             ],
         ],
         'DIRECTEUR' => [
@@ -56,6 +61,16 @@ return [
                 [
                     'label' => 'Accueil',
                     'route' => 'director.dashboard',
+                ],
+                [
+                    'label' => 'Voir les activités',
+                    'route' => 'director.activities.index',
+                    'active' => 'director.activities.*',
+                ],
+                [
+                    'label' => 'Archives',
+                    'route' => 'director.archives.index',
+                    'active' => 'director.archives.*',
                 ],
             ],
         ],

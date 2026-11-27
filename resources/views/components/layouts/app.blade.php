@@ -12,6 +12,12 @@
     $sectionLabel = $roleNavigation['label'] ?? '';
     $brandLabel = $roleNavigation['brand'] ?? 'MEH';
     $sidebarLabel = $roleNavigation['sidebarLabel'] ?? '';
+    $perimeterLabel = match ($roleCode) {
+        'DIRECTEUR' => $user?->direction?->name ?? 'Direction non affectée',
+        'SG' => 'Toutes les directions',
+        'ADMIN' => 'Administration générale',
+        default => 'MEH',
+    };
 @endphp
 
 <!DOCTYPE html>
@@ -21,7 +27,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
     <title>{{ $title }} - MEH</title>
-    @vite('resources/css/meh.css')
+    @vite(['resources/css/meh.css','resources/css/calendar.css', 'resources/js/app.js'])
 </head>
 <body class="app-body">
     <div class="app-shell">
@@ -32,7 +38,12 @@
         />
 
         <div class="app-main">
-            <x-app.topbar :user="$user" :section-label="$sectionLabel" :items="$navigationItems" />
+            <x-app.topbar
+                :user="$user"
+                :section-label="$sectionLabel"
+                :perimeter-label="$perimeterLabel"
+                :items="$navigationItems"
+            />
 
             <main class="app-content">
                 <x-app.page-header :title="$title" :description="$description" :eyebrow="$eyebrow" />
@@ -40,5 +51,7 @@
             </main>
         </div>
     </div>
+
+    @stack('scripts')
 </body>
 </html>

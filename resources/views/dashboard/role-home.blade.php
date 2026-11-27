@@ -1,5 +1,14 @@
+
 <x-layouts.app :title="$pageTitle" description="Espace de travail MEH">
-    <section class="role-placeholder">
-        <p>{{ $roleLabel }} : les modules associés à cet espace seront ajoutés progressivement.</p>
-    </section>
+
+    @if($user->isDirector())
+
+        @include('director.partials.activities')
+
+    @elseif($user->isSg())
+
+        @include('sg.partials.directions')
+
+    @endif
+
 </x-layouts.app>

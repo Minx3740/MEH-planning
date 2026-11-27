@@ -211,6 +211,22 @@ class UserAccountService
         });
     }
 
+    public function revokeSession(User $user, string $sessionId): bool
+    {
+        $session = $user->sessions()
+            ->whereKey($sessionId)
+            ->where('status', 'ACTIVE')
+            ->first();
+
+        if ($session === null) {
+            return false;
+        }
+
+        app(UserSessionService::class)->revoke($session);
+
+        return true;
+    }
+
     public function forceLogout(User $user, ?User $actor = null): int
     {
         return DB::transaction(function () use ($user, $actor) {

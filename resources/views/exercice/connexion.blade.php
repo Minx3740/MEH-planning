@@ -9,7 +9,7 @@
 <body>
     <h1>Connexion</h1>
     @if(session('erreur'))
-        <p style="color: red;">{{ session('erreur') }}</p>
+        <p class="app-empty-state app-empty-state--error">{{ session('erreur') }}</p>
     @endif
     <form method="POST" action="{{ route('exercice.connecter') }}">
         @csrf

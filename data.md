@@ -1,2 +1,3 @@
 # Compte et mot de passe de teste.
-Admin 
+rova@gmail.com rovanyaina directeur
+trano@gmail.com qsdfghjklm sg
