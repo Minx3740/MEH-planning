@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Directeur\DirecteurController as DirectorController;
 use App\Http\Controllers\ExerciceConnexionController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecretariatGeneral\SecretariatGeneralController as SGController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,12 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
+    Route::get('/profil/securite', [ProfileController::class, 'security'])->name('profile.security');
+    Route::get('/profil/securite/sessions', [ProfileController::class, 'sessions'])->name('profile.sessions');
+    Route::patch('/profil/informations', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profil/mot-de-passe', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+
     Route::get('/sessions', [AuthenticatedSessionController::class, 'index'])
         ->name('sessions.index');
 

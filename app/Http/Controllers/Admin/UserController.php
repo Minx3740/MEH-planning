@@ -7,6 +7,7 @@ use App\Models\Direction;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\UserAccountService;
+use App\Services\UserSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -66,7 +67,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function sessions(User $user): View
+    public function sessions(Request $request, UserSessionService $userSessionService, User $user): View
     {
         $this->authorize('view', $user);
 
@@ -75,10 +76,12 @@ class UserController extends Controller
             ->orderByDesc('last_activity_at')
             ->orderByDesc('connected_at')
             ->get();
+        $currentSession = $userSessionService->findForUser($user, $request->session()->getId());
 
         return view('admin.users.sessions', [
             'user' => $user,
             'sessions' => $sessions,
+            'currentSession' => $currentSession,
         ]);
     }
 

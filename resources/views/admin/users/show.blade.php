@@ -61,6 +61,7 @@
                     </a>
                 </dd>
             </div>
+
         </dl>
     </section>
 
@@ -111,5 +112,8 @@
                 <p class="app-empty-state">Aucune session active à révoquer.</p>
             @endif
         </div>
+    </section >
+    <section>
+
     </section>
 </x-layouts.app>

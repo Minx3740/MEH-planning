@@ -264,7 +264,7 @@ class ActivityController extends Controller
     private function activityUpdateView(Request $request, string $activity_id, ?Direction $direction): View
     {
         ['user' => $user, 'direction' => $direction, 'activity' => $activity] =
-            $this->resolveActivityContext($request, $activity_id, $direction, true);
+            $this->resolveActivityContext($request, $activity_id, $direction);
         $activity->load(['people', 'attachments', 'category']);
 
         $categories = ActivityCategory::query()
@@ -346,10 +346,11 @@ class ActivityController extends Controller
         }
 
         if (
-            $activity->status === 'PUBLISHED'
+            $hasTime
             && ! empty($validated['start_time'])
             && ! empty($validated['end_time'])
             && $validated['end_time'] < $validated['start_time']
+            && ($validated['end_date'] ?? null) === ($validated['start_date'] ?? null)
         ) {
             return back()
                 ->withErrors([
@@ -543,13 +544,14 @@ class ActivityController extends Controller
             $this->resolveActivityContext($request, $activity_id, $direction);
 
         abort_if($activity->status !== 'ARCHIVED', 403);
+        $statusBeforeArchive = $this->findStatusBeforeArchive($activity);
 
         $activityVersionService->recordChange(
             $activity,
             $user,
-            function (Activity $lockedActivity): void {
+            function (Activity $lockedActivity) use ($statusBeforeArchive): void {
                 $lockedActivity->update([
-                    'status' => 'DRAFT',
+                    'status' => $statusBeforeArchive,
                     'archived_at' => null,
                     'archived_by' => null,
                 ]);
@@ -567,10 +569,15 @@ class ActivityController extends Controller
     {
         ['user' => $user, 'direction' => $direction, 'activity' => $activity] =
             $this->resolveActivityContext($request, $activity_id, $direction);
-        $activity->update([
-            'deleted_by' => $user->id,
-        ]);
-        $activity->delete();
+        DB::transaction(function () use ($activity, $user): void {
+            $lockedActivity = Activity::query()
+                ->lockForUpdate()
+                ->findOrFail($activity->getKey());
+            $lockedActivity->update([
+                'deleted_by' => $user->id,
+            ]);
+            $lockedActivity->delete();
+        });
 
         return ($user->isSg()
             ? redirect()->route('sg.directions.show', $direction)
@@ -615,6 +622,19 @@ class ActivityController extends Controller
         // Empêcher une nouvelle publication d'une activité déjà publiée.
         abort_if($activity->status === 'PUBLISHED', 403);
 
+        $title = trim((string) $activity->title);
+        if ($title === '' || mb_strlen($title) > 200) {
+            return back()->withErrors([
+                'title' => 'Le titre doit contenir entre 1 et 200 caractères avant publication.',
+            ]);
+        }
+
+        if (! in_array($activity->priority, ['LOW', 'NORMAL', 'HIGH'], true)) {
+            return back()->withErrors([
+                'priority' => 'La priorité de l’activité est invalide.',
+            ]);
+        }
+
         // Une date de début est obligatoire pour publier.
         if ($activity->start_at === null) {
             return back()
@@ -622,6 +642,21 @@ class ActivityController extends Controller
                     'start_date' => 'Une activité doit avoir une date de début pour être publiée.',
                 ])
                 ->withInput();
+        }
+
+        if ($activity->end_at !== null && $activity->end_at->lt($activity->start_at)) {
+            return back()->withErrors([
+                'end_date' => 'La fin de l’activité ne peut pas être antérieure à son début.',
+            ]);
+        }
+
+        if ($activity->has_time
+            && $activity->end_at !== null
+            && $activity->end_at->toDateString() === $activity->start_at->toDateString()
+            && $activity->end_at->format('H:i') < $activity->start_at->format('H:i')) {
+            return back()->withErrors([
+                'end_time' => 'L’heure de fin ne peut pas être antérieure à l’heure de début.',
+            ]);
         }
 
         // Enregistrer la publication dans l'historique des versions.
@@ -645,22 +680,15 @@ class ActivityController extends Controller
     /**
      * Vérifie l’accès de l’utilisateur et retourne l’activité avec sa direction.
      **/
-    private function resolveActivityContext(Request $request, string $activityId, ?Direction $direction, bool $allowAdmin = false,
-    ): array {
+    private function resolveActivityContext(Request $request, string $activityId, ?Direction $direction): array
+    {
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
 
         $activity = Activity::query()->findOrFail($activityId);
 
-        if ($allowAdmin && $user->isAdmin()) {
-            $activityDirection = Direction::query()->findOrFail($activity->direction_id);
-            abort_if(
-                $direction !== null && (int) $direction->id !== (int) $activityDirection->id,
-                403,
-            );
-            $direction = $activityDirection;
-        } elseif ($user->isSg()) {
+        if ($user->isSg()) {
             abort_if($direction === null, 404);
         } elseif ($user->isDirector()) {
             $direction = $user->direction;
@@ -678,6 +706,28 @@ class ActivityController extends Controller
             'direction' => $direction,
             'activity' => $activity,
         ];
+    }
+
+    /**
+     * Retrouve le statut précédent à partir de la version qui a enregistré l’archivage.
+     */
+    private function findStatusBeforeArchive(Activity $activity): string
+    {
+        $archiveVersion = $activity->versions()
+            ->where('change_reason', 'Archivage de l’activité')
+            ->orderByDesc('version_number')
+            ->get()
+            ->first(function ($version): bool {
+                $statusChange = data_get($version->snapshot, 'changes.status');
+
+                return is_array($statusChange)
+                    && in_array($statusChange['from'] ?? null, ['DRAFT', 'PUBLISHED'], true)
+                    && ($statusChange['to'] ?? null) === 'ARCHIVED';
+            });
+
+        $status = data_get($archiveVersion?->snapshot, 'changes.status.from');
+
+        return in_array($status, ['DRAFT', 'PUBLISHED'], true) ? $status : 'DRAFT';
     }
 
     /**

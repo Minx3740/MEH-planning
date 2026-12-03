@@ -261,6 +261,60 @@ final class ActivityCreationVersionTest extends TestCase
         $this->assertSoftDeleted($activeActivity);
     }
 
+    public function test_unarchiving_published_activity_restores_published_status(): void
+    {
+        ['user' => $user, 'direction' => $direction] = $this->createDirectorFixture();
+        $activity = $this->createActivity(
+            $direction,
+            $user,
+            'PUBLISHED',
+            '2026-12-01 09:00:00',
+            '2026-12-01 10:00:00',
+            true,
+        );
+
+        $this->actingAs($user)
+            ->patch(route('director.activities.archive', ['activity_id' => $activity->id]))
+            ->assertRedirect(route('director.activities.index'));
+        $this->assertSame('ARCHIVED', $activity->fresh()->status);
+
+        $this->patch(route('director.activities.unarchive', ['activity_id' => $activity->id]))
+            ->assertRedirect(route('director.activities.index'));
+
+        $this->assertSame('PUBLISHED', $activity->fresh()->status);
+        $this->assertNull($activity->fresh()->archived_at);
+        $this->assertNull($activity->fresh()->archived_by);
+    }
+
+    public function test_admin_cannot_use_director_activity_update_route(): void
+    {
+        ['user' => $director, 'direction' => $direction] = $this->createDirectorFixture();
+        $activity = $this->createActivity($direction, $director, 'DRAFT');
+
+        $adminRole = Role::query()->create([
+            'code' => Role::ADMIN,
+            'name' => 'Administrator',
+        ]);
+        $admin = User::query()->create([
+            'role_id' => $adminRole->id,
+            'name' => 'Test',
+            'firstname' => 'Admin',
+            'email' => 'activity-admin@example.test',
+            'password' => bcrypt('password123'),
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('director.activities.update', ['activity_id' => $activity->id]), [
+                'title' => 'Forbidden update',
+                'priority' => 'NORMAL',
+                'has_time' => '0',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('Activity to edit', $activity->fresh()->title);
+    }
+
     /**
      * @return array{user: User, direction: Direction}
      */

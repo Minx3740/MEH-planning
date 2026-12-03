@@ -110,7 +110,7 @@ final class DashboardAccessTest extends TestCase
             'is_active' => true,
         ]);
 
-        Activity::query()->create([
+        $draftActivity = Activity::query()->create([
             'direction_id' => $direction->id,
             'created_by' => $director->id,
             'category_id' => $category->id,
@@ -149,6 +149,16 @@ final class DashboardAccessTest extends TestCase
             ->assertDontSeeText('Activité archivée')
             ->assertSeeText('Espace directeur')
             ->assertSeeText('Brouillons')
+            ->assertSee('dashboard-activity-card__quick-actions', false)
+            ->assertSee('dashboard-activity-card__more-menu', false)
+            ->assertSee('aria-label="Autres actions pour Activité de la direction Alpha"', false)
+            ->assertSee('id="report-start-date-'.$draftActivity->id.'"', false)
+            ->assertSee('id="report-end-date-'.$draftActivity->id.'"', false)
+            ->assertSee('id="report-start-time-'.$draftActivity->id.'"', false)
+            ->assertSee('id="report-end-time-'.$draftActivity->id.'"', false)
+            ->assertSeeText('Horaire actuel')
+            ->assertSeeText('Nouvel horaire')
+            ->assertSeeText('aucune modification n’est enregistrée')
             ->assertSeeText('Publier')
             ->assertSeeText('Reporter')
             ->assertSeeText('Modifier')

@@ -9,6 +9,19 @@
     </div>
 
     <x-ui.status-message />
+    <div>
+        @if ($sessions->isNotEmpty())
+                <form
+                    method="POST"
+                    action="{{ route('admin.users.revoke-sessions', $user) }}"
+                    onsubmit="return confirm('Révoquer toutes les sessions actives de ce compte ? Le compte ne sera pas désactivé.')"
+                >
+                    @csrf
+                    @method('PATCH')
+                    <button class="app-button app-button--secondary" type="submit">Revoquer toutes les sessions</button>
+                </form>
+        @endif
+    </div>
 
     @if ($sessions->isEmpty())
         <p class="app-empty-state">Aucune session active pour cet utilisateur.</p>
@@ -30,7 +43,12 @@
                 <tbody>
                     @foreach ($sessions as $session)
                         <tr>
-                            <td>{{ $session->id ?? '—' }}</td>
+                            <td>
+                                {{ $session->id ?? '—' }}
+                                @if ($currentSession?->is($session))
+                                    <span >(Session actuelle)</span>
+                                @endif
+                            </td>
                             <td>{{ $session->device_type ?? 'Inconnu' }}</td>
                             <td>{{ $session->operating_system ?? 'Inconnu' }}</td>
                             <td>{{ $session->browser ?? 'Inconnu' }}</td>

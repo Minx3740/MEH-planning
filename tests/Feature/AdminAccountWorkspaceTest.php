@@ -176,6 +176,28 @@ final class AdminAccountWorkspaceTest extends TestCase
             ->assertDontSeeText($otherSession->ip_address);
     }
 
+    public function test_user_session_list_marks_the_current_session_under_its_id(): void
+    {
+        $admin = $this->makeUser(Role::ADMIN, 'current-session-admin@example.test');
+        $this->app['session']->start();
+        $sessionId = $this->app['session']->getId();
+        $currentSession = $this->makeSession($admin, hash('sha256', $sessionId));
+        $otherSession = $this->makeSession($admin, hash('sha256', 'another-session-id'));
+        $otherSession->update(['last_activity_at' => now()->subMinute()]);
+
+        $response = $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($admin)
+            ->get(route('admin.users.sessions.index', $admin));
+
+        $response->assertOk()
+            ->assertSeeText('Session actuelle')
+            ->assertSeeInOrder([
+                (string) $currentSession->id,
+                'Session actuelle',
+                (string) $otherSession->id,
+            ]);
+    }
+
     public function test_admin_can_revoke_one_active_session_without_affecting_other_sessions(): void
     {
         $admin = $this->makeUser(Role::ADMIN, 'revoke-one-session-admin@example.test');

@@ -43,6 +43,6 @@ class UserPolicy
 
     public function revokeSessions(User $user, User $target): bool
     {
-        return $user->isAdmin() && $user->id !== $target->id;
+        return $user->isAdmin();
     }
 }

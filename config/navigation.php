@@ -63,14 +63,20 @@ return [
                     'route' => 'director.dashboard',
                 ],
                 [
-                    'label' => 'Voir les activités',
+                    'label' => 'Planning',
                     'route' => 'director.activities.index',
                     'active' => 'director.activities.*',
+                ],
+                [
+                    'label' => 'Brouillons',
                 ],
                 [
                     'label' => 'Archives',
                     'route' => 'director.archives.index',
                     'active' => 'director.archives.*',
+                ],
+                [
+                    'label' => 'Historiques',
                 ],
             ],
         ],
