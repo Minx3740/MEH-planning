@@ -55,7 +55,28 @@
                                 {{ $activity->category->name }}
                             </span>
                         @endif
+                        @if ($user->isSg() && (int) $activity->created_by !== (int) $user->getKey())
+                            <span
+                                class="dashboard-badge dashboard-badge--neutral"
+                                title="Activité en lecture seule — vous ne pouvez pas la gérer"
+                                aria-label="Activité en lecture seule — vous ne pouvez pas la gérer"
+                            >
+                                <i data-lucide="lock" aria-hidden="true"></i>
+                            </span>
+                        @endif
                     </div>
+
+                    @if ($user->isDirector() && $activity->status === 'PUBLISHED')
+                        <div class="dashboard-activity-card__quick-actions">
+                            <a
+                                class="dashboard-action-button dashboard-action-button--compact dashboard-action-button--link"
+                                href="{{ route('director.shares.activity.create', ['activity' => $activity->id]) }}"
+                            >
+                                <i data-lucide="share-2" aria-hidden="true"></i>
+                                Ajouter à un partage
+                            </a>
+                        </div>
+                    @endif
 
                     @can('manage', $activity)
                         <div class="dashboard-activity-card__quick-actions" role="group" aria-label="Actions pour {{ $activity->title }}">
@@ -65,11 +86,15 @@
                                     action="{{ $user->isSg() ? route('sg.activities.publish', ['direction' => $directionSelected, 'activity_id' => $activity->id]) : route('director.activities.publish', ['activity_id' => $activity->id]) }}"
                                 >
                                     @csrf
-                                    <button class="dashboard-action-button dashboard-action-button--compact" type="submit">Publier</button>
+                                    <button class="dashboard-action-button dashboard-action-button--compact" type="submit">
+                                        <i data-lucide="send" aria-hidden="true"></i>
+                                        Publier
+                                    </button>
                                 </form>
                             @endif
                             <details class="dashboard-activity-card__report">
                                 <summary class="dashboard-action-button dashboard-action-button--compact dashboard-activity-card__report-trigger">
+                                    <i data-lucide="calendar-clock" aria-hidden="true"></i>
                                     Reporter
                                 </summary>
                                 <section
@@ -146,7 +171,8 @@
                                 class="dashboard-action-button dashboard-action-button--compact dashboard-action-button--link"
                                 href="{{ $user->isSg() ? route('sg.activities.updateFormulaire', ['direction' => $directionSelected, 'activity_id' => $activity->id]) : route('director.activities.updateFormulaire', ['activity_id' => $activity->id]) }}"
                             >
-                                Modifier
+                                    <i data-lucide="pencil" aria-hidden="true"></i>
+                                    Modifier
                             </a>
 
                             <details class="dashboard-activity-card__more-actions">
@@ -154,7 +180,7 @@
                                     class="dashboard-activity-card__more-trigger"
                                     aria-label="Autres actions pour {{ $activity->title }}"
                                 >
-                                    <span aria-hidden="true">···</span>
+                                    <i data-lucide="more-horizontal" aria-hidden="true"></i>
                                 </summary>
                                 <div class="dashboard-activity-card__more-menu">
                                     <form
@@ -163,7 +189,7 @@
                                     >
                                         @csrf
                                         @method('PATCH')
-                                        <button class="dashboard-activity-card__menu-item" type="submit">Archiver</button>
+                                        <button class="dashboard-activity-card__menu-item" type="submit"><i data-lucide="archive" aria-hidden="true"></i> Archiver</button>
                                     </form>
                                     <form
                                         method="POST"
@@ -171,7 +197,7 @@
                                     >
                                         @csrf
                                         @method('DELETE')
-                                        <button class="dashboard-activity-card__menu-item dashboard-activity-card__menu-item--danger" type="submit">Supprimer</button>
+                                        <button class="dashboard-activity-card__menu-item dashboard-activity-card__menu-item--danger" type="submit"> <i data-lucide="trash-2" aria-hidden="true"></i> Supprimer</button>
                                     </form>
                                 </div>
                             </details>

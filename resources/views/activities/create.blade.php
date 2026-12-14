@@ -59,29 +59,19 @@
 
 <x-layouts.app
     :title="$isEditing ? 'Modification d’une activité' : 'Nouvelle activité'"
-    :description="$isEditing ? 'Modification d’une activité' : 'Création d’une activité'"
+
 >
     <section class="activity-create" aria-label="{{ $isEditing ? 'Modification d’une activité' : 'Création d’une activité' }}">
+        <div aria-label="Direction concernée">
+                <span class="activity-create__context-label">Direction concernée :</span>
+                <strong>{{ $direction->name }}</strong>
+
+            </div>
         <header class="activity-create__heading">
             <div>
                 <p class="activity-create__eyebrow">Planification</p>
-                <h2 class="activity-create__title">{{ $isEditing ? 'Modifier une activité' : 'Créer une activité' }}</h2>
-                @if ($isEditing)
-                    <p class="activity-create__intro">
-                        Modifiez les informations principales de cette activité. Les responsables et les ressources ne sont pas modifiables depuis ce formulaire.
-                    </p>
-                @else
-                    <p class="activity-create__intro">
-                        Renseignez les informations principales, puis ajoutez si besoin des responsables et des ressources.
-                        L'activité sera enregistrée comme brouillon.
-                    </p>
-                @endif
             </div>
-            <div class="activity-create__context" aria-label="Direction concernée">
-                <span class="activity-create__context-label">Direction concernée</span>
-                <strong>{{ $direction->name }}</strong>
-                <span class="activity-create__context-note">Cette activité restera rattachée à cette direction.</span>
-            </div>
+
         </header>
 
         @if ($errors->any())

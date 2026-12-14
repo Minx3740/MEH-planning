@@ -1,5 +1,5 @@
 MEH — Référentiel fonctionnel et technique du projet
-Version de travail : 13 novembre 2026
+Version harmonisée : 9 décembre 2026 (version précédente : 13 novembre 2026)
 Statut : document de référence évolutif — décisions confirmées et points à définir distingués
 1. Rôle de ce document
 Ce document décrit le fonctionnement attendu de l'application MEH : ses utilisateurs, ses droits, ses fonctionnalités, ses règles métier, ses comportements et les décisions prises pendant la conception.
@@ -61,10 +61,15 @@ Important : le rôle Chef de service ne fait pas partie du modèle initial V1. I
 - [VALIDÉ] Le cloisonnement doit être appliqué côté serveur, pas seulement en masquant des éléments dans l'interface.
 - [À DÉFINIR] Détail exhaustif des opérations autorisées au directeur (suppression définitive, restauration, archivage, export, etc.).
 4.3 Secrétaire général (SG)
-- [VALIDÉ] Le SG peut consulter les plannings de toutes les directions.
+- [VALIDÉ] Le SG peut consulter les activités publiées des autres directions.
+- [VALIDÉ] Le SG peut consulter ses propres activités, y compris ses brouillons.
+- [VALIDÉ] Les brouillons créés par les directeurs des autres directions restent invisibles au SG ; celui-ci ne dispose pas d'une visibilité globale sur les brouillons.
+- [VALIDÉ] Ces règles de visibilité sont contrôlées côté serveur.
+- [VALIDÉ] Le SG peut créer une activité après avoir sélectionné une direction ; cette activité reste soumise aux règles de visibilité ci-dessus.
 - [PROVISOIRE] Des droits de modification du SG ont été évoqués comme une possibilité future, mais ne doivent pas être considérés comme acquis sans décision explicite.
 - [VALIDÉ] Le SG fait partie des personnes autorisées à consulter l'historique général/audit.
-- [À DÉFINIR] Possibilité pour le SG de créer des activités propres au SG ou de gérer un planning institutionnel transversal.
+- [À DÉFINIR] Visibilité, par le directeur d'une direction, des brouillons créés par le SG et rattachés à cette direction.
+- [À DÉFINIR] Étendue des droits de modification du SG sur les activités publiées d'autres directions et possibilité de gérer un planning institutionnel transversal.
 4.4 Administrateur
 - [VALIDÉ] Un rôle administrateur existe.
 - [VALIDÉ] L'administrateur gère les comptes et les opérations d'administration.
@@ -76,11 +81,11 @@ Important : le rôle Chef de service ne fait pas partie du modèle initial V1. I
 - [À DÉFINIR] Liste exhaustive des permissions administrateur, gestion des rôles, des groupes et des directions, et séparation éventuelle entre plusieurs administrateurs.
 - [CONTEXTE ACTUEL] Le porteur du projet est l'administrateur initial envisagé, mais les modalités de création de ce compte initial restent à formaliser.
 4.5 Règle de cloisonnement
-Le contrôle d'accès doit être vérifié côté serveur pour chaque requête pertinente : consultation, recherche, modification, export, historique, notifications, partage et données hors ligne.
+Le contrôle d'accès doit être vérifié côté serveur pour chaque requête pertinente : consultation, recherche, modification, export, historique, notifications, partage et accès aux pièces jointes. Aucun accès public direct aux fichiers ne doit être possible. Le fonctionnement hors ligne n'est pas inclus dans la V1 ; s'il est étudié ultérieurement, il devra respecter les mêmes droits.
 
 Un directeur ne doit jamais obtenir des données d'une autre direction en modifiant un identifiant dans une URL, un paramètre, une requête API ou une recherche.
 
-Le SG peut consulter les données des quinze directions.
+Le SG peut consulter les activités publiées des autres directions et ses propres activités, y compris ses brouillons. Les brouillons créés par les directeurs des autres directions restent invisibles au SG. Il ne dispose pas d'une visibilité globale sur tous les brouillons. Toute cette visibilité est contrôlée côté serveur.
 5. Comptes et inscription
 - [VALIDÉ] Les comptes sont créés spécifiquement pour l'application MEH ; il n'existe pas nécessairement de compte ministériel préexistant pour chaque agent.
 - [VALIDÉ] Le processus de création de compte combine une demande/inscription de l'utilisateur et une validation par l'administrateur.
@@ -143,12 +148,19 @@ L'administrateur doit pouvoir consulter, pour chaque compte :
 - [VALIDÉ] L'application gère des activités dans un planning général et polyvalent.
 - [VALIDÉ] Aucune limite mensuelle ou annuelle n'est imposée au planning. Les utilisateurs peuvent organiser leurs activités sur toute période nécessaire.
 - [VALIDÉ] Une activité peut être ponctuelle ou s'étendre sur plusieurs jours.
-- [À DÉFINIR] Champs définitifs d'une activité, formats de dates/heures, fuseau horaire, activités sans horaire précis, récurrence et gestion des journées entières.
-- [PROPOSITION À VALIDER] Champs possibles : titre, description, date/heure de début et de fin, lieu, responsable, participants, priorité, statut et observations. Cette liste est une proposition de conception, pas une validation définitive de tous les champs.
+- [VALIDÉ] Le titre est obligatoire (200 caractères maximum) ; la description et le lieu (255 caractères maximum) sont facultatifs.
+- [VALIDÉ] La priorité est obligatoire et prend l'une des valeurs LOW, NORMAL ou HIGH.
+- [VALIDÉ] La catégorie est facultative ; en l'absence de choix, la catégorie système « Sans catégorie » est attribuée.
+- [VALIDÉ] Un responsable peut être ajouté manuellement, mais il est facultatif. Aucun responsable n'est attribué automatiquement ; une activité peut exister sans responsable.
+- [VALIDÉ] La date de début et la date de fin sont facultatives pour un brouillon ; une date de fin ne peut pas exister sans date de début et n'est jamais remplie automatiquement. La publication exige une date de début.
+- [VALIDÉ] Les horaires précis sont facultatifs. Lorsqu'ils sont activés, les heures de début et de fin sont obligatoires et au format 24 heures ; lorsqu'ils sont désactivés, aucune heure fictive n'est enregistrée.
+- [VALIDÉ] Une activité peut durer plusieurs jours ; la récurrence n'est pas incluse dans le périmètre actuel.
+- [À DÉFINIR] Fuseau horaire, activités sans horaire précis au-delà des règles ci-dessus, gestion des journées entières, participants et observations.
 8.2 Brouillon et publication
 - [VALIDÉ] Une activité nouvellement créée est enregistrée en brouillon.
-- [VALIDÉ] Une activité en brouillon est invisible aux autres utilisateurs.
-- [VALIDÉ] L'auteur/la direction peut travailler sur son brouillon avant publication.
+- [VALIDÉ] Les brouillons ne sont pas visibles aux autres utilisateurs, sous réserve de la règle de visibilité spécifique du SG.
+- [VALIDÉ] Un directeur gère les activités de sa propre direction ; le SG peut consulter ses propres brouillons, mais pas les brouillons créés par les directeurs des autres directions.
+- [À DÉFINIR] Visibilité, par le directeur concerné, d'un brouillon créé par le SG et rattaché à sa direction.
 - [VALIDÉ] Les autres utilisateurs ne voient l'activité qu'après sa publication, selon leurs permissions.
 - [À DÉFINIR] Possibilité de dépublier une activité déjà publiée, et conséquences sur les personnes avec lesquelles elle est partagée.
 - [À DÉFINIR] Workflow de validation éventuel. À ce stade, le SG est considéré comme n'ayant pas besoin d'une étape de demande de validation pour que les activités soient considérées valides.
@@ -159,8 +171,9 @@ L'administrateur doit pouvoir consulter, pour chaque compte :
 - L'application ne doit donc pas bloquer automatiquement la création ou la modification à cause d'un chevauchement.
 - [À DÉFINIR] Portée exacte du contrôle : activités de la même direction, du même responsable, ou autre règle. Ne pas supposer qu'un chevauchement entre deux directions est nécessairement signalé.
 8.4 Consultation des plannings
-- Les directeurs consultent et gèrent le planning de leur propre direction.
-- Le SG consulte les plannings de toutes les directions.
+- Les directeurs consultent et gèrent les activités de leur propre direction.
+- Le SG consulte les activités publiées des autres directions et ses propres activités, y compris ses brouillons. Les brouillons créés par les directeurs des autres directions lui restent invisibles.
+- La visibilité des activités et des pièces jointes est contrôlée côté serveur selon les permissions de consultation ; aucun accès public direct aux fichiers n'est possible.
 - [À DÉFINIR] Vues calendrier (jour/semaine/mois), liste, filtres, recherche, export et affichage consolidé du SG.
 8.5 Modifications et versions
 - [VALIDÉ DANS LE BESOIN] L'historique des activités et les versions doivent être conservés.
@@ -180,6 +193,7 @@ L'administrateur doit pouvoir consulter, pour chaque compte :
 - [À DÉFINIR] Informations exactes visibles par un invité externe et éventuelle anonymisation des participants.
 - [À DÉFINIR] Règles de notification lors d'une invitation, acceptation, révocation ou modification de l'activité partagée.
 Important : le partage ne doit jamais permettre de contourner le cloisonnement des directions ni de donner un droit de modification à un destinataire en lecture seule.
+L'accès aux pièces jointes d'une activité partagée reste soumis aux permissions de consultation de cette activité ; un partage ne crée aucun accès public direct aux fichiers.
 10. Notifications internes
 - [VALIDÉ] Les notifications de la V1 sont internes à l'application.
 - Les notifications par e-mail ou SMS ne sont pas retenues comme canal général de notification V1, sauf e-mails techniques nécessaires à l'authentification (par exemple, récupération de mot de passe).
@@ -203,10 +217,15 @@ Ne pas confondre la corbeille avec les archives : ce sont deux espaces et deux u
 - [À DÉFINIR] Qui peut archiver, consulter, restaurer ou désarchiver.
 - [À DÉFINIR] Possibilité de modifier une activité archivée et règles de versionnement.
 - [À DÉFINIR] Durée de conservation des archives.
-13. Documents et pièces jointes
-- [À DÉFINIR] L'ajout de documents aux activités a été évoqué, mais leur finalité n'a pas encore été décidée.
-- Ne pas développer un système de documents complet avant d'avoir défini les usages : pièces préparatoires, comptes rendus, ordres de mission, justificatifs, documents de référence, etc.
-- [À DÉFINIR] Formats autorisés, taille maximale, stockage, droits de téléchargement, partage, antivirus, rétention et suppression.
+13. Documents, pièces jointes et liens externes
+- [VALIDÉ] Les pièces jointes de fichiers sont limitées aux documents et aux images.
+- [VALIDÉ] Taille maximale : 20 Mo par fichier et 100 Mo cumulés par activité.
+- [VALIDÉ] Les fichiers sont stockés dans un espace privé ; aucun accès public direct n'est possible.
+- [VALIDÉ] La consultation et le téléchargement d'un fichier sont soumis aux permissions de consultation de l'activité correspondante, y compris lorsqu'elle est partagée.
+- [VALIDÉ] Les liens externes sont autorisés et chacun doit avoir un titre personnalisé et une URL.
+- Les formats actuellement listés comme autorisés dans reglesPlanning.md sont PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/JPEG, PNG et WEBP.
+- [À DÉFINIR] Finalité détaillée des documents, règles antivirus, conservation, suppression/remplacement et traitement des pièces jointes lors de la suppression, restauration ou archivage d'une activité.
+- [À DÉFINIR] Règles détaillées de validation des URL externes.
 14. Administration de l'organisation
 - [VALIDÉ] L'application doit disposer d'une administration.
 - [À DÉFINIR] Écrans et opérations administratives exacts.
@@ -251,15 +270,18 @@ Ne pas enregistrer de mots de passe, jetons de session ou secrets dans les journ
 Principes à respecter pendant l'implémentation :
 - Autorisation côté serveur pour chaque ressource et chaque action.
 - Cloisonnement strict des données entre directions.
+- Le SG ne voit les brouillons des autres directions que s'ils sont publiés ; il peut consulter ses propres activités, y compris ses brouillons. Les permissions correspondantes sont contrôlées côté serveur.
+- Les fichiers autorisés sont des documents et des images, avec une limite de 20 Mo par fichier et 100 Mo cumulés par activité. Ils restent dans un espace privé ; consultation et téléchargement exigent les permissions de consultation de l'activité. Aucun accès public direct aux fichiers n'est permis.
+- Les liens externes sont autorisés et doivent chacun avoir un titre personnalisé et une URL.
 - Mots de passe hachés avec un mécanisme robuste ; jamais stockés en clair.
 - Jetons et identifiants de session protégés, révocables et non exposés.
 - Liens de récupération temporaires et à usage unique.
 - Liens de partage protégés et révocables.
 - Journal d'audit non modifiable par les utilisateurs.
 - Validation des entrées et protection contre les injections SQL, XSS, CSRF et autres attaques web pertinentes.
-- Contrôle des fichiers téléversés si les pièces jointes sont retenues.
+- Contrôle des fichiers téléversés (types autorisés et limites de taille).
 - Ne pas exposer les données d'une autre direction par les recherches, filtres, exports, notifications, caches ou données hors ligne.
-- Les données hors ligne doivent respecter les mêmes droits et être protégées sur l'appareil ; la stratégie de synchronisation reste à définir.
+- Le fonctionnement hors ligne est exclu de la V1. S'il est étudié ultérieurement, les données devront respecter les mêmes droits et être protégées sur l'appareil ; la stratégie de synchronisation reste à définir.
 18. Environnement technique retenu
 - [VALIDÉ] Backend : Laravel.
 - [VALIDÉ] Langage côté serveur : PHP.
@@ -297,8 +319,8 @@ Récapitulatif des décisions explicites :
 2. Application en ligne, adaptative sur ordinateur/tablette/mobile ; PWA envisagée.
 3. Structure connue : 4 groupes (Énergie 5 directions, Hydrocarbures 3, Ressources 4, Autres 3), soit 15 directions.
 4. Rôles V1 : Administrateur, SG, Directeur. Chef de service exclu de la V1.
-5. Directeur limité à sa propre direction ; SG peut consulter toutes les directions.
-6. Les activités sont créées en brouillon et invisibles aux autres avant publication.
+5. Directeur limité aux activités de sa propre direction. Le SG consulte les activités publiées des autres directions et ses propres activités, y compris ses brouillons ; les brouillons créés par les directeurs des autres directions restent invisibles au SG. Le contrôle est côté serveur.
+6. Les activités sont créées en brouillon ; elles sont invisibles aux autres utilisateurs selon les permissions définies, avec l'exception de visibilité propre au SG.
 7. Le planning n'a pas de limite de durée.
 8. Les chevauchements sont autorisés avec avertissement, sans blocage automatique.
 9. Les partages sont sélectifs, limités aux activités publiées, en lecture seule et révocables.
@@ -321,6 +343,10 @@ Récapitulatif des décisions explicites :
 26. L'administrateur voit le nombre de sessions et les appareils ; détails : type, OS, connexion, dernière activité. Le navigateur n'est pas affiché.
 27. La déconnexion à distance par l'administrateur est prévue, mais non prioritaire et à développer en fin de projet.
 28. Le départ d'un directeur entraîne la désactivation de son compte, avec conservation de son historique et de ses opérations.
+29. Aucun responsable n'est ajouté automatiquement ; l'ajout est facultatif et une activité peut ne pas avoir de responsable.
+30. La date de fin est facultative, ne peut exister sans date de début et n'est jamais remplie automatiquement ; la publication exige une date de début.
+31. Les fichiers autorisés sont des documents et des images, limités à 20 Mo par fichier et 100 Mo cumulés par activité, stockés dans un espace privé et accessibles uniquement selon les permissions de consultation de l'activité.
+32. Les liens externes sont autorisés et exigent un titre personnalisé et une URL.
 21. Questions encore ouvertes — ne pas inventer les réponses
 Les sujets suivants nécessitent une décision ou une spécification complémentaire :
 Organisation et comptes
@@ -331,14 +357,15 @@ Organisation et comptes
 - Gestion de plusieurs SG et de leurs comptes.
 - Gestion détaillée des rôles et permissions administrateur.
 Activités
-- Liste finale des champs d'une activité.
-- Gestion des participants et responsables.
-- Activités sur plusieurs jours, journée entière et récurrence.
+- Gestion des participants et des observations.
+- Visibilité, par le directeur concerné, des brouillons créés par le SG et rattachés à sa direction.
+- Fuseau horaire, activités sans horaire précis au-delà des règles validées, et gestion des journées entières.
 - Règle précise de détection des chevauchements.
 - Dépublication, annulation et report.
 - Règles de versionnement et restauration d'une ancienne version.
 - Vues, filtres, recherche et export.
-- Possibilité de joindre des documents et finalité de ces documents.
+- Finalité détaillée des documents, règles antivirus, conservation, suppression/remplacement et traitement des pièces jointes lors de la suppression, restauration ou archivage.
+- Règles détaillées de validation des URL externes.
 Partage
 - Destinataires internes et/ou externes.
 - Mécanisme d'invitation et d'accès externe.
@@ -374,7 +401,7 @@ Technique et exploitation
 2. Respecter les décisions marquées [VALIDÉ].
 3. Ne pas réintroduire le rôle Chef de service dans la V1.
 4. Ne pas transformer les avertissements de chevauchement en blocage.
-5. Ne pas rendre visibles les brouillons aux autres utilisateurs.
+5. Respecter la visibilité des brouillons : les directeurs des autres directions ne voient pas les brouillons du SG ; le SG voit ses propres activités, y compris ses brouillons, mais pas les brouillons créés par les directeurs des autres directions. Ne jamais donner au SG une visibilité globale sur les brouillons.
 6. Ne pas permettre le partage d'un brouillon.
 7. Ne jamais donner un accès transversal à un directeur.
 8. Appliquer les permissions côté serveur, pas uniquement dans l'interface.

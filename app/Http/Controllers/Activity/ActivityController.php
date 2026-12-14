@@ -14,11 +14,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class ActivityController extends Controller
@@ -499,24 +501,56 @@ class ActivityController extends Controller
 
     // Archiver une activité, enregistre l’utilisateur qui a archivé et la date d’archivage.
     public function archive(Request $request, ActivityVersionService $activityVersionService, string $activity_id, ?Direction $direction = null,
-    ): RedirectResponse {
+    ): Response {
         ['user' => $user, 'direction' => $direction, 'activity' => $activity] =
             $this->resolveActivityContext($request, $activity_id, $direction);
 
         abort_if($activity->status === 'ARCHIVED', 403);
 
-        $activityVersionService->recordChange(
+        $confirmedShareRemoval = $request->boolean('confirm_share_removal');
+        $archived = DB::transaction(function () use (
             $activity,
+            $activityVersionService,
+            $confirmedShareRemoval,
             $user,
-            function (Activity $lockedActivity) use ($user): void {
-                $lockedActivity->update([
-                    'status' => 'ARCHIVED',
-                    'archived_at' => now(),
-                    'archived_by' => $user->id,
-                ]);
-            },
-            'Archivage de l’activité',
-        );
+        ): bool {
+            $lockedActivity = Activity::query()
+                ->lockForUpdate()
+                ->findOrFail($activity->getKey());
+            abort_if($lockedActivity->status === 'ARCHIVED', 403);
+
+            $activeShareIds = $this->activeShareIds($lockedActivity);
+
+            if ($activeShareIds->isNotEmpty() && ! $confirmedShareRemoval) {
+                return false;
+            }
+
+            $this->detachFromActiveShares($lockedActivity, $activeShareIds);
+
+            $activityVersionService->recordChange(
+                $lockedActivity,
+                $user,
+                function (Activity $activityToArchive) use ($user): void {
+                    $activityToArchive->update([
+                        'status' => 'ARCHIVED',
+                        'archived_at' => now(),
+                        'archived_by' => $user->id,
+                    ]);
+                },
+                'Archivage de l’activité',
+            );
+
+            return true;
+        });
+
+        if (! $archived) {
+            return response()->view('activities.confirm-share-removal', [
+                'activity' => $activity,
+                'direction' => $direction,
+                'operation' => 'archive',
+                'user' => $user,
+            ]);
+        }
 
         return ($user->isSg()
             ? redirect()->route('sg.directions.show', $direction)
@@ -529,7 +563,7 @@ class ActivityController extends Controller
         ActivityVersionService $activityVersionService,
         Direction $direction,
         string $activity_id,
-    ): RedirectResponse {
+    ): Response {
         return $this->archive($request, $activityVersionService, $activity_id, $direction);
     }
 
@@ -565,19 +599,43 @@ class ActivityController extends Controller
     }
 
     // Supprimer une activité, enregistre l’utilisateur qui a supprimé et la date de suppression.
-    public function delete(Request $request, string $activity_id, ?Direction $direction = null): RedirectResponse
+    public function delete(Request $request, string $activity_id, ?Direction $direction = null): Response
     {
         ['user' => $user, 'direction' => $direction, 'activity' => $activity] =
             $this->resolveActivityContext($request, $activity_id, $direction);
-        DB::transaction(function () use ($activity, $user): void {
+        $confirmedShareRemoval = $request->boolean('confirm_share_removal');
+
+        $deleted = DB::transaction(function () use (
+            $activity,
+            $confirmedShareRemoval,
+            $user,
+        ): bool {
             $lockedActivity = Activity::query()
                 ->lockForUpdate()
                 ->findOrFail($activity->getKey());
+
+            $activeShareIds = $this->activeShareIds($lockedActivity);
+            if ($activeShareIds->isNotEmpty() && ! $confirmedShareRemoval) {
+                return false;
+            }
+
+            $this->detachFromActiveShares($lockedActivity, $activeShareIds);
             $lockedActivity->update([
                 'deleted_by' => $user->id,
             ]);
             $lockedActivity->delete();
+
+            return true;
         });
+
+        if (! $deleted) {
+            return response()->view('activities.confirm-share-removal', [
+                'activity' => $activity,
+                'direction' => $direction,
+                'operation' => 'delete',
+                'user' => $user,
+            ]);
+        }
 
         return ($user->isSg()
             ? redirect()->route('sg.directions.show', $direction)
@@ -585,7 +643,7 @@ class ActivityController extends Controller
             ->with('success', 'Activité supprimée avec succès.');
     }
 
-    public function deleteSg(Request $request, Direction $direction, string $activity_id): RedirectResponse
+    public function deleteSg(Request $request, Direction $direction, string $activity_id): Response
     {
         return $this->delete($request, $activity_id, $direction);
     }
@@ -701,6 +759,15 @@ class ActivityController extends Controller
         abort_unless($user->canAccessDirection($direction), 403);
         abort_unless((int) $activity->direction_id === (int) $direction->id, 403);
 
+        if ($user->isSg()) {
+            abort_unless(
+                $user->canManageActivity($activity),
+                403,
+                'Le SG ne peut gérer que ses propres activités.',
+            );
+            $this->authorize('manage', $activity);
+        }
+
         return [
             'user' => $user,
             'direction' => $direction,
@@ -728,6 +795,32 @@ class ActivityController extends Controller
         $status = data_get($archiveVersion?->snapshot, 'changes.status.from');
 
         return in_array($status, ['DRAFT', 'PUBLISHED'], true) ? $status : 'DRAFT';
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function activeShareIds(Activity $activity): Collection
+    {
+        return $activity->shares()
+            ->where('activity_shares.status', 'ACTIVE')
+            ->where('activity_shares.end_at', '>', now())
+            ->pluck('activity_shares.id');
+    }
+
+    /**
+     * @param  Collection<int, int>  $shareIds
+     */
+    private function detachFromActiveShares(Activity $activity, Collection $shareIds): void
+    {
+        if ($shareIds->isEmpty()) {
+            return;
+        }
+
+        DB::table('activity_share_activities')
+            ->where('activity_id', $activity->getKey())
+            ->whereIn('share_id', $shareIds)
+            ->delete();
     }
 
     /**

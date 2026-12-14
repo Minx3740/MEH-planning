@@ -13,6 +13,7 @@ final class TestingDatabaseIsolationTest extends TestCase
         'account_requests',
         'activities',
         'activity_attachments',
+        'activity_categories',
         'activity_people',
         'activity_reschedules',
         'activity_share_activities',
@@ -27,6 +28,8 @@ final class TestingDatabaseIsolationTest extends TestCase
         'roles',
         'security_reports',
         'share_invitations',
+        'share_visitor_accesses',
+        'share_visitors',
         'user_sessions',
         'users',
     ];

@@ -48,6 +48,10 @@
             <main class="app-content">
                 <x-app.page-header :title="$title" :description="$description" :eyebrow="$eyebrow" />
                 {{ $slot }}
+                <div class="app-page-end" data-page-end>
+                    <span class="app-page-end__mark" aria-hidden="true"></span>
+                    <p class="app-page-end__label"></p>
+                </div>
             </main>
         </div>
     </div>

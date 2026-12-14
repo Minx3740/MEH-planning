@@ -1,4 +1,8 @@
+import * as icons from 'lucide';
+import { createIcons} from 'lucide';
+
 import './calendar';
+
 
 document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
@@ -125,3 +129,36 @@ document.addEventListener('input', (event) => {
     preview.textContent = colorInput.value.toUpperCase();
     preview.setAttribute('aria-label', `Aperçu de la couleur ${colorInput.value}`);
 });*/
+createIcons({ icons});
+
+const pageEndIndicator = document.querySelector('[data-page-end]');
+const pageEndMarker = pageEndIndicator?.querySelector('.app-page-end__mark');
+const hasNextPage = document.querySelector('.app-pagination a[rel="next"]') instanceof HTMLAnchorElement;
+
+if (pageEndIndicator instanceof HTMLElement && pageEndMarker instanceof HTMLElement) {
+    pageEndIndicator.hidden = hasNextPage;
+
+    if (!hasNextPage) {
+        let lastScrollY = window.scrollY;
+        let hasReachedPageEnd = false;
+
+        window.addEventListener('scroll', () => {
+            const currentScrollY = window.scrollY;
+            const isAtPageEnd = window.innerHeight + currentScrollY >= document.documentElement.scrollHeight - 2;
+
+            if (!isAtPageEnd) {
+                hasReachedPageEnd = false;
+                pageEndIndicator.classList.remove('app-page-end--elastic');
+            } else if (currentScrollY > lastScrollY && !hasReachedPageEnd) {
+                hasReachedPageEnd = true;
+                pageEndIndicator.classList.add('app-page-end--elastic');
+            }
+
+            lastScrollY = currentScrollY;
+        }, { passive: true });
+
+        pageEndMarker.addEventListener('animationend', () => {
+            pageEndIndicator.classList.remove('app-page-end--elastic');
+        });
+    }
+}

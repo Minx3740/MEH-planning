@@ -149,6 +149,19 @@ class User extends Authenticatable
         return $this->inDirection($direction);
     }
 
+    public function canManageActivity(Activity $activity): bool
+    {
+        if (! $this->isSg()) {
+            return false;
+        }
+
+        return $this->canAccessDirection($activity->direction_id)
+            && (int) $activity->created_by === (int) $this->getKey()
+            && $activity->archived_at === null
+            && $activity->status !== 'ARCHIVED'
+            && in_array($activity->status, ['DRAFT', 'PUBLISHED'], true);
+    }
+
     public function canEditDirection(mixed $direction): bool
     {
         return $this->canManageDirection($direction);

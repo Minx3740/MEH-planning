@@ -14,6 +14,18 @@ class ActivityPolicy
 
     public function view(User $user, Activity $activity): bool
     {
+        if ($user->isSg()) {
+            return $user->canAccessDirection($activity->direction_id)
+                && $activity->archived_at === null
+                && $activity->status !== 'ARCHIVED'
+                && (
+                    $activity->status === 'PUBLISHED'
+                    || (
+                        $activity->status === 'DRAFT' && (int) $activity->created_by === (int) $user->getKey()
+                    )
+                );
+        }
+
         return $user->canAccessDirection($activity->direction_id);
     }
 
@@ -25,7 +37,7 @@ class ActivityPolicy
     public function update(User $user, Activity $activity): bool
     {
         return $user->isSg()
-            ? $user->canAccessDirection($activity->direction_id)
+            ? $user->canManageActivity($activity)
             : $user->isDirector() && $user->canAccessDirection($activity->direction_id);
     }
 
@@ -47,7 +59,7 @@ class ActivityPolicy
     public function manage(User $user, Activity $activity): bool
     {
         if ($user->isSg()) {
-            return $user->canAccessDirection($activity->direction_id);
+            return $user->canManageActivity($activity);
         }
 
         if ($user->isDirector()) {

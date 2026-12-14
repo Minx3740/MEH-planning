@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SecretariatGeneral;
 use App\Http\Controllers\Controller;
 use App\Models\Direction;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,7 +23,10 @@ class SecretariatGeneralController extends Controller
 
     public function directionsIndex(Request $request): View
     {
-        $directions = $this->getDashboardDirections();
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $directions = $this->getDashboardDirections($user);
 
         return view('dashboard.sg.directions.index', [
             'directions' => $directions,
@@ -43,9 +47,20 @@ class SecretariatGeneralController extends Controller
     public function show(Request $request, Direction $directionSelected): View
     {
         $directionSelected->loadMissing('group');
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
 
         $activities = $directionSelected->activities()
             ->whereNull('archived_at')
+            ->where('status', '!=', 'ARCHIVED')
+            ->where(function (Builder $query) use ($user): void {
+                $query->where('status', 'PUBLISHED')
+                    ->orWhere(function (Builder $draftQuery) use ($user): void {
+                        $draftQuery
+                            ->where('status', 'DRAFT')
+                            ->where('created_by', $user->getKey());
+                    });
+            })
             ->with(['creator.role', 'category'])
             ->orderByDesc('created_at')
             ->paginate(12)
@@ -71,7 +86,7 @@ class SecretariatGeneralController extends Controller
     /**
      * @return Collection<int, Direction>
      */
-    private function getDashboardDirections(): Collection
+    private function getDashboardDirections(User $user): Collection
     {
         return Direction::query()
             ->with('group')
@@ -86,8 +101,19 @@ class SecretariatGeneralController extends Controller
                 },
             ])
             ->withCount([
-                'activities as active_activities_count' => static function (Builder $query): void {
-                    $query->whereNull('archived_at');
+                'activities as active_activities_count' => function (Builder $query) use ($user): void {
+                    $query
+                        ->whereNull('archived_at')
+                        ->where('status', '!=', 'ARCHIVED')
+                        ->where(function (Builder $visibleQuery) use ($user): void {
+                            $visibleQuery
+                                ->where('status', 'PUBLISHED')
+                                ->orWhere(function (Builder $draftQuery) use ($user): void {
+                                    $draftQuery
+                                        ->where('status', 'DRAFT')
+                                        ->where('created_by', $user->getKey());
+                                });
+                        });
                 },
             ])
             ->orderBy('group_id')

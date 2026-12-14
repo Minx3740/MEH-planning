@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Direction;
 use App\Models\Group;
+use App\Services\AccountAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -38,7 +41,22 @@ class DirectionController extends Controller
     {
         $this->authorize('create', Direction::class);
 
-        Direction::query()->create($this->validatedAttributes($request));
+        $attributes = $this->validatedAttributes($request);
+
+        DB::transaction(function () use ($attributes, $request): void {
+            $direction = Direction::query()->create($attributes)->load('group');
+
+            app(AccountAuditService::class)->record(
+                $request->user(),
+                'direction.created',
+                $direction,
+                [
+                    'before' => null,
+                    'after' => $this->auditSnapshot($direction),
+                ],
+                AuditLog::CLASSIFICATION_DIRECTIONS,
+            );
+        });
 
         return redirect()
             ->route('admin.directions.index')
@@ -59,7 +77,29 @@ class DirectionController extends Controller
     {
         $this->authorize('update', $direction);
 
-        $direction->update($this->validatedAttributes($request, $direction));
+        $attributes = $this->validatedAttributes($request, $direction);
+
+        DB::transaction(function () use ($attributes, $direction, $request): void {
+            $direction = Direction::query()
+                ->whereKey($direction->getKey())
+                ->lockForUpdate()
+                ->firstOrFail()
+                ->load('group');
+            $before = $this->auditSnapshot($direction);
+            $direction->update($attributes);
+            $direction->load('group');
+
+            app(AccountAuditService::class)->record(
+                $request->user(),
+                'direction.updated',
+                $direction,
+                [
+                    'before' => $before,
+                    'after' => $this->auditSnapshot($direction),
+                ],
+                AuditLog::CLASSIFICATION_DIRECTIONS,
+            );
+        });
 
         return redirect()
             ->route('admin.directions.index')
@@ -113,5 +153,19 @@ class DirectionController extends Controller
         $attributes['group_id'] = (int) $attributes['group_id'];
 
         return $attributes;
+    }
+
+    /**
+     * @return array{group_id: int, group_name: string|null, name: string, code: string|null, description: string|null}
+     */
+    private function auditSnapshot(Direction $direction): array
+    {
+        return [
+            'group_id' => (int) $direction->group_id,
+            'group_name' => $direction->group?->name,
+            'name' => $direction->name,
+            'code' => $direction->code,
+            'description' => $direction->description,
+        ];
     }
 }

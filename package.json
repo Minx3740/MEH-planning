@@ -18,6 +18,7 @@
     },
     "dependencies": {
         "fullcalendar": "^7.1.4",
+        "lucide": "^1.88.0",
         "temporal-polyfill": "^1.0.8"
     }
 }

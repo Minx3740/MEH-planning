@@ -14,44 +14,11 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): View
     {
         $this->authorize('viewAny', User::class);
 
-        $query = User::query()
-            ->with(['role', 'direction'])
-            ->withCount([
-                'sessions as active_sessions_count' => fn ($sessions) => $sessions->where('status', 'ACTIVE'),
-            ]);
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where(function ($inner) use ($search) {
-                $inner->where('name', 'like', "%{$search}%")
-                    ->orWhere('firstname', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('role_id')) {
-            $query->where('role_id', (int) $request->input('role_id'));
-        }
-
-        if ($request->filled('direction_id')) {
-            $query->where('direction_id', (int) $request->input('direction_id'));
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', strtoupper((string) $request->input('status')));
-        }
-
-        $users = $query->orderByDesc('created_at')->paginate(15)->appends($request->query());
-
-        return view('admin.users.index', [
-            'users' => $users,
-            'roles' => Role::query()->orderBy('name')->get(),
-            'directions' => Direction::query()->orderBy('name')->get(),
-        ]);
+        return view('admin.users.index');
     }
 
     public function show(User $user): View

@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityCategory;
+use App\Models\AuditLog;
 use App\Models\Direction;
+use App\Services\AccountAuditService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -42,7 +45,22 @@ class CategorieController extends Controller
     {
         $this->authorize('admin');
 
-        ActivityCategory::query()->create($this->validatedAttributes($request));
+        $attributes = $this->validatedAttributes($request);
+
+        DB::transaction(function () use ($attributes, $request): void {
+            $category = ActivityCategory::query()->create($attributes)->load('direction');
+
+            app(AccountAuditService::class)->record(
+                $request->user(),
+                'category.created',
+                $category,
+                [
+                    'before' => null,
+                    'after' => $this->auditSnapshot($category),
+                ],
+                AuditLog::CLASSIFICATION_CATEGORIES,
+            );
+        });
 
         return redirect()
             ->route('admin.categories.index')
@@ -63,7 +81,29 @@ class CategorieController extends Controller
     {
         $this->authorize('admin');
 
-        $category->update($this->validatedAttributes($request, $category));
+        $attributes = $this->validatedAttributes($request, $category);
+
+        DB::transaction(function () use ($attributes, $category, $request): void {
+            $category = ActivityCategory::query()
+                ->whereKey($category->getKey())
+                ->lockForUpdate()
+                ->firstOrFail()
+                ->load('direction');
+            $before = $this->auditSnapshot($category);
+            $category->update($attributes);
+            $category->load('direction');
+
+            app(AccountAuditService::class)->record(
+                $request->user(),
+                'category.updated',
+                $category,
+                [
+                    'before' => $before,
+                    'after' => $this->auditSnapshot($category),
+                ],
+                AuditLog::CLASSIFICATION_CATEGORIES,
+            );
+        });
 
         return redirect()
             ->route('admin.categories.index')
@@ -119,5 +159,20 @@ class CategorieController extends Controller
         $attributes['is_active'] = (bool) $attributes['is_active'];
 
         return $attributes;
+    }
+
+    /**
+     * @return array{direction_id: int|null, direction_name: string|null, name: string, description: string|null, color: string, is_active: bool}
+     */
+    private function auditSnapshot(ActivityCategory $category): array
+    {
+        return [
+            'direction_id' => $category->direction_id === null ? null : (int) $category->direction_id,
+            'direction_name' => $category->direction?->name,
+            'name' => $category->name,
+            'description' => $category->description,
+            'color' => $category->color,
+            'is_active' => (bool) $category->is_active,
+        ];
     }
 }

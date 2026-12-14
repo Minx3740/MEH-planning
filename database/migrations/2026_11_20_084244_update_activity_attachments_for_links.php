@@ -21,11 +21,11 @@ return new class extends Migration
 
         // Conserver les anciennes pièces jointes :
         // leur titre reprend leur nom de fichier.
-        DB::table('activity_attachments')
-            ->whereNull('title')
-            ->update([
-                'title' => DB::raw('original_filename'),
-            ]);
+        $connection = Schema::getConnection();
+        $statement = $connection->getPdo()->prepare(
+            'UPDATE activity_attachments SET title = original_filename WHERE title IS NULL'
+        );
+        $statement->execute();
 
         // Le titre devient obligatoire après la reprise des anciennes données.
         Schema::table('activity_attachments', function (Blueprint $table) {

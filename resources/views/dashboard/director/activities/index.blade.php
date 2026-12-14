@@ -1,31 +1,33 @@
 <x-layouts.app
     :title="$pageTitle"
-    description="Consultez les activités et le planning de votre direction."
     eyebrow="Activités"
 >
+
     <section class="dashboard-welcome">
         <a class="app-button app-button--primary" href="{{ route('director.activities.create') }}">
-            Ajouter une activité
+            <i data-lucide="plus"></i>
+             Ajouter une activité
         </a>
     </section>
 
-    <section class="dashboard-stat-grid" aria-label="Résumé des activités">
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">Activités actives</span>
-            <strong>{{ number_format($activityStats['total']) }}</strong>
-            <span class="dashboard-stat-card__hint">Dans votre direction</span>
-        </article>
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">À venir</span>
-            <strong>{{ number_format($activityStats['upcoming']) }}</strong>
-            <span class="dashboard-stat-card__hint">Avec une date aujourd’hui ou ultérieure</span>
-        </article>
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">Brouillons</span>
-            <strong>{{ number_format($activityStats['drafts']) }}</strong>
-            <span class="dashboard-stat-card__hint">Activités à compléter ou publier</span>
-        </article>
-    </section>
+    <x-dashboard.statistics
+        label="Résumé des activités"
+        title="Vue d’ensemble des activités"
+        :items="[
+            ['label' => 'Activités actives', 'value' => number_format($activityStats['total']), 'hint' => 'Dans votre direction'],
+            ['label' => 'À venir', 'value' => number_format($activityStats['upcoming']), 'hint' => 'Avec une date aujourd’hui ou ultérieure'],
+            ['label' => 'Brouillons', 'value' => number_format($activityStats['drafts']), 'hint' => 'Activités à compléter ou publier'],
+        ]"
+    />
 
     @include('director.partials.activities')
+
+    <section class="director-planning-dashboard">
+        <div class="director-event"></div>
+        <div id="calendar"></div>
+        <script type="application/json" data-calendar-events>
+            {!! Illuminate\Support\Js::encode($calendarEvents) !!}
+        </script>
+    </section>
+    <livewire:activity-modal />
 </x-layouts.app>

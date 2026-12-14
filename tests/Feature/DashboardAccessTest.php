@@ -34,7 +34,14 @@ final class DashboardAccessTest extends TestCase
             ->assertSeeText('Directions')
             ->assertSeeText("Journaux d'activité")
             ->assertSee('action="'.route('logout').'"', false)
-            ->assertSee('name="_token"', false);
+            ->assertSee('name="_token"', false)
+            ->assertSeeText('Statistiques globales des utilisateurs')
+            ->assertSeeText('Utilisateurs désactivés');
+
+        $this->assertSame(
+            1,
+            substr_count($response->getContent(), 'class="dashboard-statistics__card"'),
+        );
     }
 
     #[DataProvider('nonAdminRoles')]
@@ -85,7 +92,7 @@ final class DashboardAccessTest extends TestCase
             ->assertSeeText($expectedHeading);
     }
 
-    public function test_director_dashboard_only_lists_activities_from_their_direction(): void
+    public function test_director_planning_only_lists_published_activities_from_their_direction(): void
     {
         $direction = $this->makeDirection('Direction Alpha');
         $otherDirection = $this->makeDirection('Direction Beta');
@@ -110,18 +117,44 @@ final class DashboardAccessTest extends TestCase
             'is_active' => true,
         ]);
 
-        $draftActivity = Activity::query()->create([
+        $publishedActivity = Activity::query()->create([
             'direction_id' => $direction->id,
             'created_by' => $director->id,
             'category_id' => $category->id,
             'title' => 'Activité de la direction Alpha',
+            'status' => 'PUBLISHED',
+            'start_at' => '2026-12-01 00:00:00',
+            'end_at' => '2026-12-01 00:00:00',
+            'has_time' => false,
+        ]);
+        $multiDayActivity = Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Activité de plusieurs jours',
+            'status' => 'PUBLISHED',
+            'start_at' => '2026-12-02 00:00:00',
+            'end_at' => '2026-12-04 00:00:00',
+            'has_time' => false,
+        ]);
+        $activityWithoutEnd = Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Activité sans fin',
+            'status' => 'PUBLISHED',
+            'start_at' => '2026-12-05 09:00:00',
+            'has_time' => true,
+        ]);
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Brouillon de la direction Alpha',
             'status' => 'DRAFT',
         ]);
         Activity::query()->create([
             'direction_id' => $otherDirection->id,
             'created_by' => $otherDirector->id,
             'title' => 'Activité de la direction Beta',
-            'status' => 'DRAFT',
+            'status' => 'PUBLISHED',
         ]);
         Activity::query()->create([
             'direction_id' => $direction->id,
@@ -131,20 +164,50 @@ final class DashboardAccessTest extends TestCase
             'archived_at' => now(),
         ]);
 
-        $this->withoutMiddleware(TrackUserSession::class)
+        $dashboardPage = $this->withoutMiddleware(TrackUserSession::class)
             ->actingAs($director)
             ->get(route('director.dashboard'))
             ->assertOk()
             ->assertSeeText('Accueil de la direction')
             ->assertSeeText('Voir les activités')
             ->assertSee('href="'.route('director.activities.index').'"', false)
-            ->assertDontSeeText('Activité de la direction Alpha');
+            ->assertSee('data-calendar-events', false);
 
-        $this->get(route('director.activities.index'))
+        $expectedCalendarEvents = [
+            [
+                'id' => $publishedActivity->id,
+                'title' => 'Activité de la direction Alpha',
+                'start' => '2026-12-01',
+                'end' => '2026-12-02',
+                'allDay' => true,
+            ],
+            [
+                'id' => $multiDayActivity->id,
+                'title' => 'Activité de plusieurs jours',
+                'start' => '2026-12-02',
+                'end' => '2026-12-05',
+                'allDay' => true,
+            ],
+            [
+                'id' => $activityWithoutEnd->id,
+                'title' => 'Activité sans fin',
+                'start' => '2026-12-05T09:00:00+00:00',
+                'end' => null,
+                'allDay' => false,
+            ],
+        ];
+        $dashboardCalendarEvents = $this->calendarEventsFrom($dashboardPage->getContent());
+        usort($dashboardCalendarEvents, static fn (array $first, array $second): int => $first['id'] <=> $second['id']);
+        $this->assertSame($expectedCalendarEvents, $dashboardCalendarEvents);
+
+        $planningPage = $this->get(route('director.activities.index'));
+
+        $planningPage
             ->assertOk()
             ->assertSeeText('Activité de la direction Alpha')
             ->assertSeeText('Catégorie bleu')
             ->assertSee('background-color:#2B6CB0', false)
+            ->assertDontSeeText('Brouillon de la direction Alpha')
             ->assertDontSeeText('Activité de la direction Beta')
             ->assertDontSeeText('Activité archivée')
             ->assertSeeText('Espace directeur')
@@ -152,18 +215,72 @@ final class DashboardAccessTest extends TestCase
             ->assertSee('dashboard-activity-card__quick-actions', false)
             ->assertSee('dashboard-activity-card__more-menu', false)
             ->assertSee('aria-label="Autres actions pour Activité de la direction Alpha"', false)
-            ->assertSee('id="report-start-date-'.$draftActivity->id.'"', false)
-            ->assertSee('id="report-end-date-'.$draftActivity->id.'"', false)
-            ->assertSee('id="report-start-time-'.$draftActivity->id.'"', false)
-            ->assertSee('id="report-end-time-'.$draftActivity->id.'"', false)
+            ->assertSee('id="report-start-date-'.$publishedActivity->id.'"', false)
+            ->assertSee('id="report-end-date-'.$publishedActivity->id.'"', false)
+            ->assertSee('id="report-start-time-'.$publishedActivity->id.'"', false)
+            ->assertSee('id="report-end-time-'.$publishedActivity->id.'"', false)
             ->assertSeeText('Horaire actuel')
             ->assertSeeText('Nouvel horaire')
             ->assertSeeText('aucune modification n’est enregistrée')
-            ->assertSeeText('Publier')
             ->assertSeeText('Reporter')
             ->assertSeeText('Modifier')
             ->assertSeeText('Archiver')
-            ->assertSee('disabled', false);
+            ->assertSee('disabled', false)
+            ->assertSee('data-calendar-events', false);
+
+        $planningCalendarEvents = $this->calendarEventsFrom($planningPage->getContent());
+        usort($planningCalendarEvents, static fn (array $first, array $second): int => $first['id'] <=> $second['id']);
+        $this->assertSame($expectedCalendarEvents, $planningCalendarEvents);
+
+        $this->assertSame(
+            1,
+            substr_count($planningPage->getContent(), 'class="dashboard-statistics__card"'),
+        );
+    }
+
+    public function test_director_drafts_page_only_lists_unarchived_drafts_from_their_direction(): void
+    {
+        $direction = $this->makeDirection('Direction Brouillons');
+        $otherDirection = $this->makeDirection('Direction Autre');
+        $director = $this->makeUser('DIRECTEUR', $direction, 'drafts.director@example.test');
+        $otherDirector = $this->makeUser('DIRECTEUR', $otherDirection, 'drafts.other@example.test');
+
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Brouillon à afficher',
+            'status' => 'DRAFT',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Activité publiée',
+            'status' => 'PUBLISHED',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $direction->id,
+            'created_by' => $director->id,
+            'title' => 'Brouillon archivé',
+            'status' => 'DRAFT',
+            'archived_at' => now(),
+        ]);
+        Activity::query()->create([
+            'direction_id' => $otherDirection->id,
+            'created_by' => $otherDirector->id,
+            'title' => 'Brouillon autre direction',
+            'status' => 'DRAFT',
+        ]);
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($director)
+            ->get(route('director.drafts.index'))
+            ->assertOk()
+            ->assertViewIs('dashboard.director.activities.drafts')
+            ->assertSeeText('Brouillon à afficher')
+            ->assertDontSeeText('Activité publiée')
+            ->assertDontSeeText('Brouillon archivé')
+            ->assertDontSeeText('Brouillon autre direction')
+            ->assertSee('href="'.route('director.drafts.index').'"', false);
     }
 
     public function test_sg_dashboard_shows_active_directors_and_direction_activity(): void
@@ -209,24 +326,116 @@ final class DashboardAccessTest extends TestCase
             ->assertSee('href="'.route('sg.directions.index').'"', false)
             ->assertDontSeeText('Direction Administration');
 
-        $this->get(route('sg.directions.index'))
+        $directionsPage = $this->get(route('sg.directions.index'));
+
+        $directionsPage
             ->assertOk()
             ->assertSeeText('Direction Administration')
             ->assertSeeText('Awa Traoré')
             ->assertDontSeeText('Nina Diallo')
             ->assertDontSeeText('Moussa Koné')
-            ->assertSeeText('1 activité(s)');
+            ->assertSeeText('1 activité(s)')
+            ->assertSeeText('Directeurs actifs');
+
+        $this->assertSame(
+            1,
+            substr_count($directionsPage->getContent(), 'class="dashboard-statistics__card"'),
+        );
 
         $this->get(route('sg.directions.show', $direction))
             ->assertOk()
             ->assertSeeText('Réunion de coordination')
             ->assertSeeText('Awa Traoré')
             ->assertSeeText('Ajouter une activité')
-            ->assertSeeText('Publier')
-            ->assertSeeText('Reporter')
-            ->assertSeeText('Modifier')
-            ->assertSeeText('Archiver')
-            ->assertSee('disabled', false);
+            ->assertSee('data-lucide="lock"', false)
+            ->assertDontSeeText('Publier')
+            ->assertDontSeeText('Reporter')
+            ->assertDontSeeText('Modifier')
+            ->assertDontSeeText('Archiver');
+    }
+
+    public function test_sg_direction_activity_visibility_filters_drafts_archives_and_deletes(): void
+    {
+        $directionA = $this->makeDirection('Direction SG A');
+        $directionB = $this->makeDirection('Direction SG B');
+        $director = $this->makeUser('DIRECTEUR', $directionA, 'sg.visibility.director@example.test');
+        $otherSg = $this->makeUser('SG', null, 'sg.visibility.other@example.test');
+        $sg = $this->makeUser('SG', null, 'sg.visibility.owner@example.test');
+
+        $foreignPublishedA = Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $director->id,
+            'title' => 'Publiée direction A',
+            'status' => 'PUBLISHED',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $directionB->id,
+            'created_by' => $director->id,
+            'title' => 'Publiée direction B',
+            'status' => 'PUBLISHED',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $director->id,
+            'title' => 'Brouillon directeur',
+            'status' => 'DRAFT',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $otherSg->id,
+            'title' => 'Brouillon autre SG',
+            'status' => 'DRAFT',
+        ]);
+        $ownDraft = Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $sg->id,
+            'title' => 'Brouillon propre SG',
+            'status' => 'DRAFT',
+        ]);
+        Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $sg->id,
+            'title' => 'Activité archivée SG',
+            'status' => 'PUBLISHED',
+            'archived_at' => now(),
+        ]);
+        $deleted = Activity::query()->create([
+            'direction_id' => $directionA->id,
+            'created_by' => $sg->id,
+            'title' => 'Activité supprimée SG',
+            'status' => 'PUBLISHED',
+        ]);
+        $deleted->delete();
+
+        $this->withoutMiddleware(TrackUserSession::class)
+            ->actingAs($sg)
+            ->get(route('sg.directions.show', $directionA))
+            ->assertOk()
+            ->assertSeeText('Publiée direction A')
+            ->assertSeeText('Brouillon propre SG')
+            ->assertDontSeeText('Brouillon directeur')
+            ->assertDontSeeText('Brouillon autre SG')
+            ->assertDontSeeText('Activité archivée SG')
+            ->assertDontSeeText('Activité supprimée SG')
+            ->assertSee('data-lucide="lock"', false)
+            ->assertDontSee(
+                route('sg.activities.updateFormulaire', [
+                    'direction' => $directionA,
+                    'activity_id' => $foreignPublishedA->id,
+                ]),
+                false,
+            )
+            ->assertSee(
+                route('sg.activities.updateFormulaire', [
+                    'direction' => $directionA,
+                    'activity_id' => $ownDraft->id,
+                ]),
+                false,
+            );
+
+        $this->get(route('sg.directions.show', $directionB))
+            ->assertOk()
+            ->assertSeeText('Publiée direction B');
     }
 
     /**
@@ -323,7 +532,7 @@ final class DashboardAccessTest extends TestCase
         ?string $firstname = null,
         ?string $name = null,
     ): User {
-        $role = Role::query()->create([
+        $role = Role::query()->firstOrCreate([
             'code' => $roleCode,
             'name' => $roleCode,
             'description' => 'Dashboard access test role',
@@ -338,6 +547,25 @@ final class DashboardAccessTest extends TestCase
             'password' => 'Login-Test-Password-2026!',
             'status' => 'ACTIVE',
         ]);
+    }
+
+    /**
+     * @return array<int, array{id: int, title: string, start: ?string, end: ?string, allDay: bool}>
+     */
+    private function calendarEventsFrom(string $html): array
+    {
+        $matched = preg_match(
+            '/<script type="application\/json" data-calendar-events>(.*?)<\/script>/s',
+            $html,
+            $matches,
+        );
+
+        $this->assertSame(1, $matched);
+
+        $events = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertIsArray($events);
+
+        return $events;
     }
 
     private function makeDirection(string $name): Direction

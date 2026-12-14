@@ -17,6 +17,18 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
+    const calendarEventsElement = calendarElement.parentElement?.querySelector('[data-calendar-events]');
+
+    if (!(calendarEventsElement instanceof HTMLScriptElement)) {
+        throw new Error('Calendar event data is missing.');
+    }
+
+    const events = JSON.parse(calendarEventsElement.textContent);
+
+    if (!Array.isArray(events)) {
+        throw new TypeError('Calendar event data must be an array.');
+    }
+
     const calendar = new Calendar(calendarElement, {
         plugins: [
             dayGridPlugin,
@@ -88,13 +100,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 `,
             };
         },
+        eventClick: (info) => {
+            info.jsEvent.preventDefault();
+
+            if (!info.event.id) {
+                throw new Error('Calendar event is missing its activity identifier.');
+            }
+
+            if (typeof window.Livewire?.dispatch !== 'function') {
+                throw new Error('Livewire is unavailable on the calendar page.');
+            }
+
+            window.Livewire.dispatch('activity-modal:open', {
+                activityId: info.event.id,
+            });
+        },
 
         // Ces classes seront présentes sur les événements quand ils seront chargés.
         eventClass: 'meh-calendar-event',
         eventTitleClass: 'meh-calendar-event-title',
 
         selectable: true,
-        editable: true,
+        editable: false,
+        events,
     });
 
     calendar.render();

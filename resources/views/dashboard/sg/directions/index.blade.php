@@ -3,23 +3,15 @@
     description="Consultez les directions et les activités de leur périmètre."
     eyebrow="Espace du Secrétariat général"
 >
-    <section class="dashboard-stat-grid" aria-label="Résumé des directions">
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">Directions</span>
-            <strong>{{ number_format($statistics['directions']) }}</strong>
-            <span class="dashboard-stat-card__hint">Dans l’organisation</span>
-        </article>
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">Directeurs actifs</span>
-            <strong>{{ number_format($statistics['directors']) }}</strong>
-            <span class="dashboard-stat-card__hint">Affectés à une direction</span>
-        </article>
-        <article class="dashboard-stat-card">
-            <span class="dashboard-stat-card__label">Activités actives</span>
-            <strong>{{ number_format($statistics['activities']) }}</strong>
-            <span class="dashboard-stat-card__hint">Hors activités archivées</span>
-        </article>
-    </section>
+    <x-dashboard.statistics
+        label="Résumé des directions"
+        title="Vue d’ensemble des directions"
+        :items="[
+            ['label' => 'Directions', 'value' => number_format($statistics['directions']), 'hint' => 'Dans l’organisation'],
+            ['label' => 'Directeurs actifs', 'value' => number_format($statistics['directors']), 'hint' => 'Affectés à une direction'],
+            ['label' => 'Activités actives', 'value' => number_format($statistics['activities']), 'hint' => 'Hors activités archivées'],
+        ]"
+    />
 
     <section class="dashboard-section" aria-labelledby="sg-directions-heading">
         <div class="dashboard-section__heading">

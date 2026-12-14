@@ -3,15 +3,19 @@
 use App\Http\Controllers\AccountRequestController;
 use App\Http\Controllers\Activity\ActivityController;
 use App\Http\Controllers\Admin\AccountRequestController as AdminAccountRequestController;
+use App\Http\Controllers\Admin\AdminAuditLogController;
 use App\Http\Controllers\Admin\CategorieController;
 use App\Http\Controllers\Admin\DashboardConctroller as DashboardController;
 use App\Http\Controllers\Admin\DirectionController as AdminDirectionController;
 use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Directeur\ActivityShareController;
 use App\Http\Controllers\Directeur\DirecteurController as DirectorController;
 use App\Http\Controllers\ExerciceConnexionController;
+use App\Http\Controllers\History\HistoryController as DirectorHistories;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicActivityShareController;
 use App\Http\Controllers\SecretariatGeneral\SecretariatGeneralController as SGController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +39,33 @@ Route::middleware('guest')->group(function () {
     Route::post('/demande-compte', [AccountRequestController::class, 'store'])
         ->name('account-requests.store');
 });
+
+Route::get('/partages/{shareToken}', [PublicActivityShareController::class, 'show'])
+    ->where('shareToken', '[A-Za-z0-9]{64}')
+    ->name('public-shares.show');
+Route::post('/partages/{shareToken}/verification', [PublicActivityShareController::class, 'requestVerification'])
+    ->middleware('throttle:5,1')
+    ->where('shareToken', '[A-Za-z0-9]{64}')
+    ->name('public-shares.request-verification');
+Route::get('/partages/{shareToken}/confirmation/{verificationToken}', [PublicActivityShareController::class, 'verify'])
+    ->where([
+        'shareToken' => '[A-Za-z0-9]{64}',
+        'verificationToken' => '[A-Za-z0-9]{64}',
+    ])
+    ->name('public-shares.verify');
+Route::post('/partages/{shareToken}/confirmation/{verificationToken}', [PublicActivityShareController::class, 'confirm'])
+    ->middleware('throttle:10,1')
+    ->where([
+        'shareToken' => '[A-Za-z0-9]{64}',
+        'verificationToken' => '[A-Za-z0-9]{64}',
+    ])
+    ->name('public-shares.confirm');
+Route::get('/partages/{shareToken}/pieces-jointes/{attachment}', [PublicActivityShareController::class, 'downloadAttachment'])
+    ->where([
+        'shareToken' => '[A-Za-z0-9]{64}',
+        'attachment' => '[0-9]+',
+    ])
+    ->name('public-shares.attachments.download');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
@@ -116,6 +147,35 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:director')
         ->name('director.archives.index');
 
+    Route::prefix('director/shares')
+        ->middleware('can:director')
+        ->name('director.shares.')
+        ->group(function (): void {
+            Route::get('/', [ActivityShareController::class, 'index'])->name('index');
+            Route::get('/create', [ActivityShareController::class, 'create'])->name('create');
+            Route::post('/', [ActivityShareController::class, 'store'])->name('store');
+            Route::get('/activities/{activity}/add', [ActivityShareController::class, 'createFromActivity'])
+                ->whereNumber('activity')
+                ->name('activity.create');
+            Route::post('/activities/{activity}/add', [ActivityShareController::class, 'storeFromActivity'])
+                ->whereNumber('activity')
+                ->name('activity.store');
+            Route::get('/{share}/edit', [ActivityShareController::class, 'edit'])->whereNumber('share')->name('edit');
+            Route::put('/{share}', [ActivityShareController::class, 'update'])->whereNumber('share')->name('update');
+            Route::post('/{share}/active-link', [ActivityShareController::class, 'activeLink'])->whereNumber('share')->name('active-link');
+            Route::post('/{share}/link', [ActivityShareController::class, 'regenerateLink'])->whereNumber('share')->name('link');
+            Route::patch('/{share}/status', [ActivityShareController::class, 'setStatus'])->whereNumber('share')->name('status');
+            Route::delete('/{share}', [ActivityShareController::class, 'destroy'])->whereNumber('share')->name('destroy');
+            Route::delete('/{share}/visitors/{visitor}', [ActivityShareController::class, 'revokeVisitor'])
+                ->whereNumber('share')
+                ->whereNumber('visitor')
+                ->name('visitors.revoke');
+        });
+
+    Route::get('/director/activities/drafts', [DirectorController::class, 'draftActivities'])
+        ->middleware('can:director')
+        ->name('director.drafts.index');
+
     Route::get('/director/activities/create', [ActivityController::class, 'create'])
         ->middleware('can:director')
         ->name('director.activities.create');
@@ -147,11 +207,15 @@ Route::middleware('auth')->group(function () {
     Route::delete('/director/activities/{activity_id}', [ActivityController::class, 'delete'])
         ->middleware('can:director')
         ->name('director.activities.delete');
+    Route::get('/director/activites', [DirectorHistories::class, 'index'])
+        ->middleware('can:director')
+        ->name('director.histories.index');
 
 });
 
 Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirectionDashboard'])->name('dashboard');
+    Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
 
     Route::get('/groups', [AdminGroupController::class, 'index'])->name('groups.index');
     Route::get('/groups/create', [AdminGroupController::class, 'create'])->name('groups.create');

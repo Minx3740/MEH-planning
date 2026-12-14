@@ -12,11 +12,13 @@
 /* Le conteneur contrôle la largeur et la hauteur minimale du calendrier. */
 #calendar,
 .meh-calendar {
-    width: 100%;
+    width: 90%;
     min-width: 0;
     min-height: 34rem;
     margin: 0 auto;
     color: var(--meh-calendar-ink);
+    border: 0.5px solid rgb(196, 198, 201);
+    border-radius: 0%;
 }
 
 .meh-calendar {
@@ -110,7 +112,6 @@
 
 .meh-calendar-event {
     border-radius: 4px;
-    background-color: var(--meh-calendar-event);
     font-size: 0.8rem;
     font-weight: 500;
 }
@@ -122,7 +123,8 @@
 @media (max-width: 640px) {
     #calendar,
     .meh-calendar {
-        min-height: 28rem;
+        min-height: 20rem;
+        border: 3px solid black;
     }
 
     .meh-calendar-toolbar {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\Direction;
 use App\Models\Role;
 use App\Models\User;
@@ -17,8 +18,9 @@ class UserAccountService
     public function create(array $attributes, ?User $actor = null): User
     {
         $payload = $this->validatePayload($attributes);
+        $classification = $this->adminClassification($actor, AuditLog::CLASSIFICATION_ACCOUNTS);
 
-        return DB::transaction(function () use ($payload, $actor) {
+        return DB::transaction(function () use ($payload, $actor, $classification) {
             $role = Role::query()->find($payload['role_id']);
 
             if ($role === null) {
@@ -53,9 +55,16 @@ class UserAccountService
                 'status' => strtoupper((string) ($payload['status'] ?? 'ACTIVE')),
             ]);
 
-            app(AccountAuditService::class)->record($actor, 'user.created', $user, [
-                'after' => $this->accountSnapshot($user),
-            ]);
+            app(AccountAuditService::class)->record(
+                $actor,
+                'user.created',
+                $user,
+                [
+                    'before' => null,
+                    'after' => $this->accountSnapshot($user),
+                ],
+                $classification,
+            );
 
             return $user;
         });
@@ -64,8 +73,9 @@ class UserAccountService
     public function update(User $user, array $attributes, ?User $actor = null): User
     {
         $payload = $this->validatePayload($attributes, $user);
+        $classification = $this->adminClassification($actor, AuditLog::CLASSIFICATION_ACCOUNTS);
 
-        return DB::transaction(function () use ($user, $payload, $actor) {
+        return DB::transaction(function () use ($user, $payload, $actor, $classification) {
             $user = User::query()
                 ->whereKey($user->getKey())
                 ->lockForUpdate()
@@ -124,10 +134,31 @@ class UserAccountService
             $user->save();
             $user->load('role');
 
-            app(AccountAuditService::class)->record($actor, 'user.updated', $user, [
-                'before' => $before,
-                'after' => $this->accountSnapshot($user),
-            ]);
+            $after = $this->accountSnapshot($user);
+            $auditService = app(AccountAuditService::class);
+            $auditService->record(
+                $actor,
+                'user.updated',
+                $user,
+                [
+                    'before' => $before,
+                    'after' => $after,
+                ],
+                $classification,
+            );
+
+            if ($classification !== null && $before['role_id'] !== $after['role_id']) {
+                $auditService->record(
+                    $actor,
+                    'user.role_changed',
+                    $user,
+                    [
+                        'before' => ['role_code' => $before['role_code']],
+                        'after' => ['role_code' => $after['role_code']],
+                    ],
+                    AuditLog::CLASSIFICATION_ROLES_ACCESS,
+                );
+            }
 
             return $user->fresh();
         });
@@ -166,7 +197,9 @@ class UserAccountService
 
     public function deactivate(User $user, ?User $actor = null): User
     {
-        return DB::transaction(function () use ($user, $actor) {
+        $classification = $this->adminClassification($actor, AuditLog::CLASSIFICATION_ACCOUNTS);
+
+        return DB::transaction(function () use ($user, $actor, $classification) {
             $user = User::query()
                 ->whereKey($user->getKey())
                 ->lockForUpdate()
@@ -195,17 +228,23 @@ class UserAccountService
                 }
             }
 
+            $before = $this->accountSnapshot($user);
             $user->status = 'INACTIVE';
             $user->save();
+            $after = $this->accountSnapshot($user);
 
             app(UserSessionService::class)->revokeAll($user);
-            app(AccountAuditService::class)->record($actor, 'user.deactivated', $user, [
-                'before' => ['status' => 'ACTIVE'],
-                'after' => ['status' => 'INACTIVE'],
-                'role_id' => $user->role_id,
-                'direction_id' => $user->direction_id,
-                'revoked_sessions' => true,
-            ]);
+            app(AccountAuditService::class)->record(
+                $actor,
+                'user.deactivated',
+                $user,
+                [
+                    'before' => $before,
+                    'after' => $after,
+                    'revoked_sessions' => true,
+                ],
+                $classification,
+            );
 
             return $user->fresh();
         });
@@ -401,16 +440,23 @@ class UserAccountService
      */
     protected function accountSnapshot(User $user): array
     {
+        $user->load(['role', 'direction']);
+
         return [
             'name' => $user->name,
             'firstname' => $user->firstname,
             'email' => $user->email,
-            'phone' => $user->phone,
             'role_id' => $user->role_id,
             'role_code' => $user->role?->code,
             'direction_id' => $user->direction_id,
+            'direction_name' => $user->direction?->name,
             'status' => $user->status,
         ];
+    }
+
+    private function adminClassification(?User $actor, string $classification): ?string
+    {
+        return $actor?->isAdmin() ? $classification : null;
     }
 
     protected function normalizePassword(string $password): string

@@ -3,23 +3,15 @@
     eyebrow="Espace d'administration"
     :description=null>
 
-    <section aria-labelledby="statistic-title">
-        <h2 class="app-section-heading" id="statistic-title">Statistiques globales des utilisateurs</h2>
-        <div class="dashboard-stat-grid" aria-label="Résumé des utilisateurs">
-            <article class="dashboard-stat-card">
-                <span class="dashboard-stat-card__label">Utilisateurs total</span>
-                <strong>{{ number_format($userTotal) }}</strong>
-            </article>
-            <article class="dashboard-stat-card">
-                <span class="dashboard-stat-card__label">Utilisateurs actifs</span>
-                <strong>{{ number_format($user_actif) }}</strong>
-            </article>
-            <article class="dashboard-stat-card">
-                <span class="dashboard-stat-card__label">Utilisateurs désactivés</span>
-                <strong>{{ $user_inactif === 0 ? 'Aucun' : number_format($user_inactif) }}</strong>
-            </article>
-        </div>
-    </section>
+    <x-dashboard.statistics
+        label="Résumé des utilisateurs"
+        title="Statistiques globales des utilisateurs"
+        :items="[
+            ['label' => 'Utilisateurs total', 'value' => number_format($userTotal)],
+            ['label' => 'Utilisateurs actifs', 'value' => number_format($user_actif)],
+            ['label' => 'Utilisateurs désactivés', 'value' => $user_inactif === 0 ? 'Aucun' : number_format($user_inactif)],
+        ]"
+    />
 
     <section aria-labelledby="modules-title">
         <h2 class="app-section-heading" id="modules-title">Modules</h2>
@@ -45,19 +37,17 @@
                 </div>
             </article>
 
-            <article class="app-module-card" aria-label="Journaux d'activité, page à venir">
+            <a class="app-module-card" href="{{ route('admin.audit-logs.index') }}">
                 <h2>Journaux d'activité</h2>
-                <p>Ce module n'est pas encore disponible.</p>
-                <span class="app-module-status">À venir</span>
-            </article>
-            <article class="app-module-card" aria-label="Catégorie">
+                <p>Consulter les changements effectués par les administrateurs.</p>
+                <span class="app-module-action">Accéder au journal</span>
+            </a>
+            <a href="{{ route('admin.categories.index') }}" class="app-module-card" aria-label="Catégorie">
                 <h2>Catégories</h2>
                 <p>Créer les catégories globales.</p>
-                <div class ="app-module-action">
-                    <a href="{{ route('admin.categories.index') }}">Accéder au module</a>
-                </div>
+                    <span class  ="app-module-action">Accéder au module</span>
 
-        </article>
+            </a>
         </div>
     </section>
 </x-layouts.app>

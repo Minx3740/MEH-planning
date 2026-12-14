@@ -1,6 +1,6 @@
 # **MEH — Règles de gestion du planning et des activités**
 
-**Document de référence — Version du 23 novembre 2026**
+**Document de référence — Version harmonisée du 9 décembre 2026 (version précédente : 23 novembre 2026)**
 
 Ce document rassemble les règles fonctionnelles validées concernant la création et la gestion des activités dans MEH. Il sert de référence commune pour le développement du formulaire, du contrôleur, des modèles et de la base de données.
 
@@ -16,6 +16,15 @@ Une activité est toujours rattachée à une direction.
 - Le formulaire ne doit donc pas proposer de liste déroulante permettant de choisir une autre direction.
 - L'utilisateur connecté est enregistré comme créateur de l'activité (`created_by`).
 - Une activité nouvellement créée possède le statut `DRAFT` (brouillon).
+
+### 1.1. Visibilité et permissions
+
+- Le SG peut consulter les activités publiées des autres directions.
+- Le SG peut consulter ses propres activités, y compris ses brouillons.
+- Les brouillons créés par les directeurs des autres directions restent invisibles au SG. Il ne dispose pas d'une visibilité globale sur tous les brouillons.
+- Les directeurs ne consultent et ne gèrent que les activités de leur propre direction.
+- Ces règles de visibilité et les autorisations de consultation sont contrôlées côté serveur.
+- [À DÉFINIR] Visibilité, par le directeur concerné, d'un brouillon créé par le SG et rattaché à sa direction.
 
 Les champs généraux sont les suivants :
 
@@ -70,6 +79,8 @@ Lorsque les horaires précis sont désactivés :
 Les activités de plusieurs jours peuvent également avoir des horaires précis. Aucune restriction ne limite les horaires aux activités d'une seule journée.
 
 La validation doit être effectuée côté serveur, même si le formulaire possède déjà des contrôles JavaScript.
+
+La date de fin reste facultative et ne doit jamais être remplie automatiquement avec la date de début.
 
 ## **4. Gestion des catégories**
 
@@ -175,6 +186,7 @@ Lorsqu'un service ou département est ajouté :
 - Le directeur ne sera pas ajouté automatiquement comme responsable.
 - L'activité reste rattachée à sa direction et relève toujours de son directeur, indépendamment de la désignation d'un responsable.
 
+Cette règle remplace toute formulation antérieure prévoyant l'attribution automatique du directeur ou d'un chef de service comme responsable par défaut.
 
 ### **5.4. Notifications**
 
@@ -220,11 +232,14 @@ Les formats de fichiers acceptés sont :
 - Les documents Word, Excel et PowerPoint pourront principalement être téléchargés et ouverts à l'aide des applications appropriées.
 - L'accès aux fichiers doit respecter les permissions de MEH. Un utilisateur ne doit pas pouvoir accéder à un fichier appartenant à une activité qu'il n'est pas autorisé à consulter.
 - Les fichiers doivent être transmis à la demande, sans charger inutilement leur contenu lors de l'affichage de la liste des activités.
+- La consultation et le téléchargement d'un fichier sont soumis aux permissions de consultation de l'activité à laquelle il est associé, y compris lorsque l'activité est partagée.
+- Aucun accès public direct aux fichiers n'est possible.
 
 ### 6.5. Performance et sécurité
 
 - Le transfert des fichiers doit être effectué de manière à limiter la consommation de mémoire du serveur, notamment lors de téléchargements simultanés.
 - Les fichiers doivent rester privés et leur accès doit passer par un mécanisme de contrôle des autorisations.
+- Aucun fichier ne doit être exposé par une URL publique directe ; chaque accès, affichage ou téléchargement doit être autorisé côté serveur selon les droits de consultation de l'activité.
 - Le serveur doit vérifier les formats, les tailles et les conditions d'acceptation des fichiers avant leur enregistrement.
 - Les pièces jointes doivent être incluses dans le système de sauvegarde du serveur afin d'éviter leur perte en cas de problème technique.
 
@@ -276,6 +291,7 @@ Par exemple, un lien vers Teams, Google Meet ou Zoom permet simplement à l'util
 Les liens sont enregistrés comme des pièces jointes de type `LINK`, distinctes des fichiers de type `FILE`.
 
 Les règles précises de validation des URL restent à confirmer avant leur implémentation définitive.
+L'accès à un lien reste soumis aux permissions de consultation de l'activité qui le contient ; le lien externe est ensuite ouvert sur le service auquel il renvoie.
 
 ## **8. Gestion des conflits de planning**
 
@@ -299,6 +315,9 @@ En revanche, la publication exige obligatoirement une date de début.
 
 Les règles de création ne doivent donc pas rendre obligatoires des informations qui ne sont nécessaires qu'au moment de la publication.
 
+La visibilité des brouillons suit les permissions définies à la section 1.1 : le SG peut consulter ses propres activités, y compris ses brouillons, mais ne voit pas les brouillons créés par les directeurs des autres directions. Il ne bénéficie pas d'une visibilité globale sur les brouillons. Ces permissions sont contrôlées côté serveur.
+La visibilité, par un directeur, d'un brouillon créé par le SG et rattaché à sa direction reste à définir.
+
 ## **10. Récapitulatif des règles techniques à respecter**
 
 | Élément                  | Règle principale                                                              |
@@ -310,18 +329,21 @@ Les règles de création ne doivent donc pas rendre obligatoires des information
 | Catégorie                | Facultative, « Sans catégorie » par défaut                                    |
 | Dates                    | Facultatives pour un brouillon                                                |
 | Date de fin              | Impossible sans date de début                                                 |
-| Fin sans date renseignée | Même date que le début                                                        |
+| Fin sans date renseignée | Reste vide ; aucune date de fin n'est remplie automatiquement                 |
 | Horaires précis          | Facultatifs, mais début et fin obligatoires s'ils sont activés                |
 | Chevauchements           | Autorisés                                                                     |
-| Responsables             | Plusieurs personnes et/ou services possibles                                  |
-| Responsable par défaut   | Directeur si aucun responsable n'est ajouté, sous réserve du cas service seul |
-| Fichiers                 | Plusieurs fichiers, 20 Mio chacun, 100 Mio au total                           |
-| Liens                    | Plusieurs liens, avec titre et URL obligatoires                               |
-| Stockage des fichiers    | Serveur                                                                       |
+| Responsables             | Facultatifs ; plusieurs personnes et/ou services possibles                    |
+| Responsable par défaut   | Aucun ; aucun responsable n'est attribué automatiquement                       |
+| Fichiers                 | Documents et images seulement ; 20 Mo chacun, 100 Mo au total                 |
+| Accès aux fichiers       | Espace privé ; consultation et téléchargement soumis aux permissions activité |
+| Liens                    | Liens externes autorisés ; titre personnalisé et URL obligatoires             |
+| Stockage des fichiers    | Espace privé sur le serveur, sans accès public direct                         |
 | Métadonnées des fichiers | Base de données                                                               |
 | Publication              | Date de début obligatoire                                                     |
 
 
 **Principe de développement :** le contrôleur, les modèles, les migrations et le formulaire doivent respecter ces règles. Si une partie du code actuel les contredit, c'est le code qui devra être adapté, et non les règles validées qui devront être contournées.
+
+**Historique de correction :** les formulations antérieures du récapitulatif qui prévoyaient le directeur comme responsable par défaut ou le remplissage de la date de fin avec celle de début sont remplacées par les règles explicites des sections 2 et 5.3.
 
 Ce document constitue notre référence pour poursuivre le développement de la création d'activités MEH.

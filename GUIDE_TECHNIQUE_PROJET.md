@@ -1,6 +1,6 @@
 # Guide technique du projet MEH
 
-> **Périmètre du guide :** état du code présent dans le dépôt au moment de l'inspection. Les écrans et l'organisation visuelle sont provisoires et peuvent être remplacés. Les faits observés dans le code sont distingués des intentions du référentiel fonctionnel.
+> **Périmètre du guide :** état du code présent dans le dépôt, vérifié le 14 décembre 2026. Les écrans et l'organisation visuelle sont provisoires et peuvent être remplacés. Les constats d'interface viennent des routes et vues; aucun rendu authentifié en direct n'a pu être contrôlé pendant cette mise à jour.
 
 Ce guide est un plan de navigation et d'apprentissage, pas une spécification de toutes les fonctionnalités prévues. Pour comprendre une règle métier, consulter à la fois son implémentation et [directive.md](directive.md), puis vérifier si cette section du référentiel est encore à jour.
 
@@ -22,9 +22,9 @@ Ce guide est un plan de navigation et d'apprentissage, pas une spécification de
 
 ## 1. Introduction
 
-MEH est une application Laravel de gestion et de consultation de plannings et d'activités. Le dépôt contient actuellement une application web Blade, des parcours d'authentification, des écrans d'administration et les services de gestion des comptes. Il contient aussi des modèles et une structure de données préparatoires pour les activités, les partages, les notifications et les signalements.
+MEH est une application Laravel de gestion des comptes, des directions et des activités. Le code comprend des parcours web Blade, deux composants Livewire (détails d'activité et tableau des utilisateurs), un calendrier FullCalendar alimenté pour le DIRECTEUR et un module Partage avec accès public vérifié par courriel.
 
-Une table ou un modèle ne signifie pas à lui seul qu'une fonction est accessible aux utilisateurs. Pour confirmer qu'une fonction est opérationnelle, suivre la chaîne complète : route, autorisation, contrôleur, service éventuel, modèle, vue et tests.
+La présence d'une table ou d'un modèle ne prouve pas qu'une fonction soit accessible. Pour qualifier une fonction, suivre sa chaîne actuelle : route, middleware/Gate/Policy ou contrôle dans le contrôleur, service éventuel, modèle, vue et tests. Ce guide décrit le code vérifié, pas la disponibilité de chaque environnement ni le statut d'une migration sur une base particulière.
 
 Le projet n'est pas figé sur le plan visuel. Avant un changement d'interface important, conserver les protections serveur et les règles métier, mais ne pas considérer la présentation actuelle comme un design définitif.
 
@@ -32,17 +32,20 @@ Le projet n'est pas figé sur le plan visuel. Avant un changement d'interface im
 
 Les indications suivantes sont utilisées dans le guide :
 
-- **En place** : un parcours connecté est observable dans les routes et le code associé.
-- **Partiel / préparatoire** : les tables, modèles ou règles existent, mais le parcours utilisateur complet n'est pas raccordé.
-- **À venir / prototype** : le code est absent, explicitement annoncé comme à venir, ou isolé dans un exemple non relié aux routes.
-- **Référentiel** : intention fonctionnelle écrite dans [directive.md](directive.md), pas nécessairement réalisée.
+- **En place** : les routes et les contrôles côté serveur conduisent à un parcours utilisateur dans le code.
+- **Partiel** : une partie du parcours est raccordée, mais une étape importante est absente, désactivée ou dépend d'une configuration externe.
+- **Prototype / isolé** : le code est accessible ou présent, mais ne s'intègre pas au parcours principal ou son statut produit n'est pas confirmé.
+- **À venir** : la navigation ou la documentation l'annonce, mais aucun parcours fonctionnel n'a été trouvé.
+- **Référentiel** : règle écrite dans [directive.md](directive.md) ou [reglesPlanning.md](reglesPlanning.md); elle peut être plus ancienne que le code et doit être comparée à celui-ci.
 
-### Écarts entre documents et code
+### Écarts connus entre documents et code
 
-- [README.md](README.md) fournit le démarrage et renvoie vers le référentiel, mais son affirmation selon laquelle la conception de la base resterait à valider ne correspond pas à l'état actuel décrit dans [directive.md](directive.md) ni aux migrations présentes.
-- La section d'état de [directive.md](directive.md), datée du 13 novembre 2026, affirme encore que l'authentification et ses routes restent à implémenter. Le dépôt contient maintenant les routes, le contrôleur, le suivi des sessions et des tests associés. Cette section n'a donc pas été actualisée après ces développements.
-- Le référentiel décrit des fonctionnalités d'activités et de partage. Dans le code inspecté, ces domaines ont surtout des migrations, des modèles et des policies : aucun contrôleur ni route d'activité, de partage, de notification ou d'audit général n'a été trouvé dans le parcours web actuel.
-- La version actuelle de chaque fonctionnalité doit être vérifiée dans le code, et non déduite d'un titre de menu ou d'une table existante.
+- [progress.md](progress.md) décrit encore les activités, le calendrier alimenté et Partages comme non raccordés ou préparatoires. Les contrôleurs, routes, vues et tests correspondants existent désormais.
+- [README.md](README.md) indique que la conception complète de la base reste à valider. Les migrations sont présentes, mais cela ne signifie pas que toutes les décisions métier sont tranchées ni que les migrations ont été appliquées dans chaque environnement.
+- La section d'état de [directive.md](directive.md) contient encore des éléments indiqués « à implémenter », notamment pour l'authentification, alors que le parcours de connexion et les sessions existent. Les règles fonctionnelles de cette directive restent utiles, mais son état d'avancement n'est pas une cartographie fiable du dépôt.
+- [reglesPlanning.md](reglesPlanning.md) prévoit que le directeur gère les catégories de sa direction; les routes et le contrôleur actuels réservent cette gestion à ADMIN. Ne pas choisir une règle métier à la place de l'équipe.
+- La directive valide une durée de session de sept jours, tandis qu'une note de son état signale 120 minutes. La valeur par défaut de [config/session.php](config/session.php) et l'exemple `.env.example` sont de 10 080 minutes; l'environnement d'exécution peut toutefois la remplacer.
+- Dans chaque cas, séparer les comportements vérifiés dans le code, les règles du référentiel et les valeurs effectives de `.env`, qui ne sont pas établies par `.env.example`.
 
 ## 3. Architecture générale
 
@@ -88,20 +91,25 @@ La route relie une URL et une méthode HTTP au contrôleur. Le contrôleur valid
 
 ```mermaid
 flowchart TD
-    Public["Pages publiques<br/>accueil, connexion, demande de compte"]
-    Auth["Espace authentifié<br/>sessions, déconnexion"]
-    Admin["ADMIN<br/>comptes, demandes, groupes, directions"]
-    SG["SG<br/>page d'accueil provisoire"]
-    Director["DIRECTEUR<br/>page d'accueil provisoire"]
-    Prepared["Données préparatoires<br/>activités, versions, partages,<br/>notifications, audit, signalements"]
+    Public["Public<br/>accueil, connexion, demande de compte,<br/>identification des visiteurs de partage"]
+    Auth["Espace authentifié<br/>profil, sessions, déconnexion"]
+    Admin["ADMIN<br/>comptes, demandes, groupes,<br/>directions, catégories"]
+    SG["SG<br/>directions et activités visibles,<br/>création/gestion de ses activités"]
+    Director["DIRECTEUR<br/>activités, brouillons, archives,<br/>calendrier, Partages"]
+    Share["Visiteurs<br/>confirmation par courriel,<br/>consultation en lecture seule"]
+    Exercise["Exercice<br/>authentification isolée, statut produit à confirmer"]
+    Partial["Partiellement raccordé<br/>historique de versions, audit général,<br/>notifications, signalements"]
 
     Public --> Auth
     Auth --> Admin
     Auth --> SG
     Auth --> Director
-    Admin -. "pas encore raccordé" .-> Prepared
-    SG -. "fonctionnalités de planning à construire" .-> Prepared
-    Director -. "fonctionnalités de planning à construire" .-> Prepared
+    Public --> Share
+    Director --> Share
+    Exercise -. "hors authentification MEH" .-> Public
+    Admin -.-> Partial
+    SG -.-> Partial
+    Director -.-> Partial
 ```
 
 ## 4. Cartographie des dossiers et fichiers racine
@@ -133,16 +141,24 @@ flowchart TD
 | [bootstrap/app.php](bootstrap/app.php) | Déclare [routes/web.php](routes/web.php), la route de santé `/up`, les alias `role`/`direction`, et ajoute `TrackUserSession` au groupe web. C'est l'équivalent de configuration du noyau Laravel dans cette version du framework. |
 | [bootstrap/providers.php](bootstrap/providers.php) | Enregistre `AppServiceProvider`. |
 | [app/Http/Controllers/Controller.php](app/Http/Controllers/Controller.php) | Contrôleur de base qui active `AuthorizesRequests`, utilisé par les contrôleurs applicatifs. |
+| [app/Http/Controllers/Activity/ActivityController.php](app/Http/Controllers/Activity/ActivityController.php) | Crée et modifie les activités, gère publication, archivage/désarchivage, suppression logique, sélection des catégories, responsables et pièces jointes. Le report existe comme méthode, mais aucune route ne l'expose. |
+| [app/Http/Controllers/Directeur/DirecteurController.php](app/Http/Controllers/Directeur/DirecteurController.php) | Fournit le calendrier et les listes publiées, brouillons et archives de la direction du directeur; les données de calendrier sont limitées aux activités publiées. |
+| [app/Http/Controllers/SecretariatGeneral/SecretariatGeneralController.php](app/Http/Controllers/SecretariatGeneral/SecretariatGeneralController.php) | Liste les directions et les activités visibles du SG. Les activités publiées sont visibles dans les directions; les brouillons affichés sont ceux créés par le SG connecté. |
+| [app/Http/Controllers/Directeur/ActivityShareController.php](app/Http/Controllers/Directeur/ActivityShareController.php) | Gère les conteneurs du directeur, la sélection d'activités, la récupération/rotation du lien, l'état du partage et la révocation des visiteurs. Vérifie le créateur et la direction côté serveur. |
+| [app/Http/Controllers/PublicActivityShareController.php](app/Http/Controllers/PublicActivityShareController.php) | Gère la page publique d'identification, la demande et confirmation explicite de l'adresse e-mail, la consultation et le téléchargement contrôlé des fichiers partagés. |
+| [app/Http/Controllers/History/HistoryController.php](app/Http/Controllers/History/HistoryController.php) | Alimente la page DIRECTEUR « Historiques » avec des statistiques et une liste d'activités courantes; ce n'est pas une interface de consultation des versions. |
 | [app/Http/Controllers/Auth/AuthenticatedSessionController.php](app/Http/Controllers/Auth/AuthenticatedSessionController.php) | Affiche le formulaire de connexion et la liste des sessions de l'utilisateur, traite la connexion, la révocation d'une de ses sessions et la déconnexion courante. Il utilise `UserSessionService`. |
+| [app/Http/Controllers/ProfileController.php](app/Http/Controllers/ProfileController.php) | Affiche et modifie le profil, le mot de passe, les sessions et les pages de sécurité. Le changement de mot de passe ne révoque pas actuellement les autres sessions, bien que la directive le demande. |
 | [app/Http/Controllers/AccountRequestController.php](app/Http/Controllers/AccountRequestController.php) | Prépare le formulaire public à partir des rôles et directions existants, valide la soumission et délègue à `AccountRequestService`. Le rôle ADMIN n'est pas demandé par la voie publique. |
 | [app/Http/Controllers/Admin/AccountRequestController.php](app/Http/Controllers/Admin/AccountRequestController.php) | Recherche/filtre les demandes, affiche leur détail et délègue approbation/refus au service métier. Ces décisions sont dans les routes de demandes, pas dans la gestion des utilisateurs. |
+| [app/Http/Controllers/Admin/AdminAuditLogController.php](app/Http/Controllers/Admin/AdminAuditLogController.php) | Affiche le journal d'administration en lecture seule, avec filtres par classification, période et administrateur. Sa route est protégée par `auth` et `can:admin`. |
 | [app/Http/Controllers/Admin/UserController.php](app/Http/Controllers/Admin/UserController.php) | Liste et filtre les utilisateurs, affiche leurs détails et appelle `UserAccountService` pour créer, modifier, activer, désactiver ou révoquer toutes leurs sessions. |
 | [app/Http/Controllers/Admin/GroupController.php](app/Http/Controllers/Admin/GroupController.php) | Affiche, crée et modifie les groupes. Les routes l'entourent d'un contrôle `auth` et `can:admin`; il n'y a pas d'action de suppression. Les écritures ne passent pas par un service dédié. |
 | [app/Http/Controllers/Admin/DirectionController.php](app/Http/Controllers/Admin/DirectionController.php) | Affiche, crée et modifie les directions et leur groupe; les données sont validées puis écrites par Eloquent. Pas de suppression ni de service dédié actuellement. |
 | [app/Http/Middleware/EnsureRole.php](app/Http/Middleware/EnsureRole.php) | Refuse l'accès si l'utilisateur n'a pas un des codes de rôle demandés. Alias enregistré sous `role`. |
 | [app/Http/Middleware/EnsureDirectionAccess.php](app/Http/Middleware/EnsureDirectionAccess.php) | Résout une direction depuis les paramètres de route/requête, puis vérifie la consultation ou la gestion selon le paramètre. Alias enregistré sous `direction`. |
 | [app/Http/Middleware/TrackUserSession.php](app/Http/Middleware/TrackUserSession.php) | Vérifie pour chaque requête web authentifiée qu'un enregistrement actif correspond au hash de la session et que le compte est actif; actualise ensuite l'activité. Une session révoquée est bloquée à sa prochaine requête, pas nécessairement instantanément pendant son inactivité. |
-| [app/Http/Controllers/ExerciceConnexionControlller.php](app/Http/Controllers/ExerciceConnexionControlller.php) | Prototype de connexion séparé basé sur `ExerciceCompte`. Il n'est pas raccordé aux routes actuelles et contient une règle de validation mal orthographiée (`requierd`); ne pas le prendre pour l'authentification MEH. |
+| [app/Http/Controllers/ExerciceConnexionController.php](app/Http/Controllers/ExerciceConnexionController.php) | Parcours séparé de connexion, accueil, déconnexion et recherche de comptes d'exercice. Il a des routes actives, mais utilise une clé de session `user_id` indépendante du guard MEH et n'apparaît pas dans la navigation par rôle; son statut produit reste à confirmer. |
 
 #### Services métier
 
@@ -152,7 +168,9 @@ flowchart TD
 | [app/Services/UserAccountService.php](app/Services/UserAccountService.php) | Source de vérité des règles de compte: cohérence rôle/direction, unicité d'un directeur actif par direction, protection du dernier ADMIN actif, hashage, audit, activation/désactivation et révocation globale. Les contrôleurs ne doivent pas contourner ces règles. |
 | [app/Services/DirectorAssignmentService.php](app/Services/DirectorAssignmentService.php) | Verrouille les lignes de directions en ordre stable et garantit qu'une direction n'a pas deux directeurs actifs lors des écritures transactionnelles concernées. |
 | [app/Services/UserSessionService.php](app/Services/UserSessionService.php) | Enregistre les sessions avec SHA-256 de l'identifiant, repère l'enregistrement de la session courante, actualise l'activité et marque une ou toutes les sessions comme révoquées sans effacer l'historique. |
-| [app/Services/AccountAuditService.php](app/Services/AccountAuditService.php) | Ajoute une ligne `audit_logs` avec acteur, action, ressource et détails JSON. Les services de compte et de demande l'appellent dans leurs transactions. |
+| [app/Services/AccountAuditService.php](app/Services/AccountAuditService.php) | Ajoute une ligne `audit_logs` avec acteur, classification optionnelle, action, ressource et détails JSON. Les changements classés du journal d'administration sont écrits dans la même transaction que l'opération. |
+| [app/Services/ActivityVersionService.php](app/Services/ActivityVersionService.php) | Enregistre un état de référence puis des différences de champs pour les changements suivis des activités. La consultation ou restauration des versions n'est pas raccordée à l'écran « Historiques ». |
+| [app/Services/ShareAccessService.php](app/Services/ShareAccessService.php) | Résout un lien public par son hash, vérifie l'état/expiration du partage et l'accès visiteur (hash, expiration, révocation, e-mail vérifié), puis ne retourne que les activités encore publiées et non archivées. |
 | [app/Services/NotificationService.php](app/Services/NotificationService.php) | **Anomalie de nommage/contenu :** ce fichier déclare `App\Models\UserNotification`, et non une classe `NotificationService`. Il duplique le contenu de [app/Models/UserNotification.php](app/Models/UserNotification.php). Aucun service de notification réellement nommé `NotificationService` n'est confirmé par le code. |
 
 #### Modèles et règles d'accès
@@ -165,40 +183,43 @@ flowchart TD
 | [app/Models/Direction.php](app/Models/Direction.php) | Appartient à un groupe et référence ses utilisateurs/activités; relaie les contrôles d'accès au modèle utilisateur. |
 | [app/Models/AccountRequest.php](app/Models/AccountRequest.php) | Demande en attente ou traitée, relations vers rôle demandé, direction, réviseur et compte créé. Le mot de passe est caché et hashé par cast. |
 | [app/Models/UserSession.php](app/Models/UserSession.php) | Registre des sessions, avec dates castées et hash de session caché lors de la sérialisation. |
-| [app/Models/Activity.php](app/Models/Activity.php) | Activité associée à une direction et à son créateur; relations aux personnes, versions, reports et pièces jointes; utilise `SoftDeletes`. Cela ne rend pas à lui seul les écrans d'activité opérationnels. |
+| [app/Models/Activity.php](app/Models/Activity.php) | Activité associée à une direction et à son créateur; relations aux personnes, versions, reports, fichiers/liens et partages; utilise `SoftDeletes`. |
+| [app/Models/ActivityCategory.php](app/Models/ActivityCategory.php) | Catégorie globale ou rattachée à une direction, avec état actif et relations aux activités. La gestion HTTP actuelle est réservée à ADMIN; voir l'écart avec [reglesPlanning.md](reglesPlanning.md). |
 | [app/Models/ActivityPerson.php](app/Models/ActivityPerson.php) | Participant lié à une activité et éventuellement à un compte MEH. |
 | [app/Models/ActivityVersion.php](app/Models/ActivityVersion.php) | Snapshot JSON versionné d'une activité et référence à l'auteur du changement. |
 | [app/Models/ActivityReschedule.php](app/Models/ActivityReschedule.php) | Anciennes et nouvelles dates d'un report, son motif et l'utilisateur responsable. |
-| [app/Models/ActivityShare.php](app/Models/ActivityShare.php) | Partage créé par un utilisateur, relation plusieurs-à-plusieurs aux activités via `activity_share_activities`, et invitations associées. |
-| [app/Models/ShareInvitation.php](app/Models/ShareInvitation.php) | Invitation à un partage; le hash du jeton est caché; relation au partage, à l'invitant et aux notifications. |
-| [app/Models/ActivityAttachment.php](app/Models/ActivityAttachment.php) | Métadonnées de pièce jointe et relations à l'activité et à l'utilisateur déposant; ne met pas en œuvre à lui seul l'envoi ou le téléchargement sécurisé de fichiers. |
+| [app/Models/ActivityShare.php](app/Models/ActivityShare.php) | Conteneur avec direction, créateur, titre, durée, état, hash et jeton public chiffré masqués lors de la sérialisation; relation pivot aux activités et relation aux visiteurs. |
+| [app/Models/ShareVisitor.php](app/Models/ShareVisitor.php), [app/Models/ShareVisitorAccess.php](app/Models/ShareVisitorAccess.php) | Identité déclarée, e-mail vérifié/révocation et autorisations d'appareil à jeton hashé, expirables et révocables. |
+| [app/Models/ShareInvitation.php](app/Models/ShareInvitation.php) | Ancien modèle de destinataire invité associé à `share_invitations`. Le parcours public actuel utilise `ShareVisitor` et `ShareVisitorAccess`; aucune création d'invitation n'a été trouvée. |
+| [app/Models/ActivityAttachment.php](app/Models/ActivityAttachment.php) | Métadonnées d'un fichier privé ou d'un lien externe, avec type, chemin/URL, taille et relations à l'activité et à l'utilisateur déposant. |
 | [app/Models/Notification.php](app/Models/Notification.php) | Modèle direct de `notifications`, sans suppression logique Eloquent. |
 | [app/Models/UserNotification.php](app/Models/UserNotification.php) | Autre représentation de `notifications`, avec `SoftDeletes` et création automatique de `created_at`; utilisée par les relations de `User`. Examiner soigneusement la différence avant toute évolution. |
-| [app/Models/AuditLog.php](app/Models/AuditLog.php) | Représente une trace d'audit et son acteur; expose aussi la relation aux signalements. Le modèle seul n'impose pas l'immutabilité au niveau SQL. |
+| [app/Models/AuditLog.php](app/Models/AuditLog.php) | Représente une trace d'audit classée ou générale, avec son acteur et ses relations aux signalements. Le modèle refuse les modifications/suppressions Eloquent; une écriture SQL directe reste hors de cette protection. |
 | [app/Models/SecurityReport.php](app/Models/SecurityReport.php) | Données d'un signalement et ses relations à l'auteur, à l'utilisateur concerné, à la trace d'audit et au résolveur. Aucun workflow web de traitement n'est raccordé. |
 | [app/Models/ExerciceCompte.php](app/Models/ExerciceCompte.php) | Compte de l'exercice pédagogique séparé de `users`; cache son mot de passe. À ne pas confondre avec un compte MEH. |
 | [app/Policies/UserPolicy.php](app/Policies/UserPolicy.php) | Règles d'accès sur les utilisateurs, dont activation, désactivation et révocation de sessions; les routes d'administration ajoutent aussi `auth` et `can:admin`. |
 | [app/Policies/AccountRequestPolicy.php](app/Policies/AccountRequestPolicy.php) | Réserve la consultation administrative et les décisions à ADMIN; approbation/refus permis seulement lorsque la demande est `PENDING`. |
 | [app/Policies/DirectionPolicy.php](app/Policies/DirectionPolicy.php) | Règles de consultation/gestion de direction suivant les capacités de l'utilisateur. |
-| [app/Policies/ActivityPolicy.php](app/Policies/ActivityPolicy.php) | Règles préparatoires de consultation/édition d'activité, incluant la séparation par direction. Aucune route d'activité ne l'appelle actuellement. |
-| [app/Providers/AppServiceProvider.php](app/Providers/AppServiceProvider.php) | Enregistre les quatre policies et les Gates `admin`, `sg`, `director`, `view-direction`, `manage-direction`, `access-direction`. |
+| [app/Policies/ActivityPolicy.php](app/Policies/ActivityPolicy.php) | Règles de consultation/gestion selon le rôle et la direction; appelée notamment par la modale Livewire et certains contrôles serveur. Les contrôleurs d'activité appliquent aussi des vérifications explicites. |
+| [app/Policies/UserPolicy.php](app/Policies/UserPolicy.php), [app/Policies/AccountRequestPolicy.php](app/Policies/AccountRequestPolicy.php), [app/Policies/DirectionPolicy.php](app/Policies/DirectionPolicy.php) | Politiques des utilisateurs, demandes et directions, enregistrées avec ActivityPolicy dans le provider. |
+| [app/Providers/AppServiceProvider.php](app/Providers/AppServiceProvider.php) | Enregistre les policies et les Gates `admin`, `sg`, `director`, `view-direction`, `manage-direction`, `access-direction`. |
 
 ### 4.3 Routes, bootstrap et configuration Laravel
 
 | Fichier | Ce qu'il règle |
 |---|---|
-| [routes/web.php](routes/web.php) | Routes web nommées pour l'accueil public, connexion, demandes publiques, sessions, déconnexion, redirection par rôle, espaces SG/DIRECTEUR et administration ADMIN. Les approbations/refus sont exclusivement dans la section des demandes. Aucune route API ou d'activité n'est déclarée. |
+| [routes/web.php](routes/web.php) | Routes web nommées pour l'authentification, les comptes, les espaces SG/DIRECTEUR/ADMIN, les activités, catégories, le journal d'administration (`GET /admin/audit-logs`, nom `admin.audit-logs.index`), le partage public et la gestion des visiteurs, ainsi que l'exercice séparé. Le journal est dans le groupe `auth`/`can:admin`; les routes de partage public sont sans `auth` et revalidées par `ShareAccessService`. Aucun fichier `routes/api.php` n'existe dans le dépôt. |
 | [routes/console.php](routes/console.php) | Contient uniquement la commande Artisan d'exemple `inspire`. |
 | [config/auth.php](config/auth.php) | Guard web basé sur session et provider Eloquent `User`; configure le broker de récupération de mot de passe, mais aucune route de récupération n'est actuellement enregistrée. |
 | [config/database.php](config/database.php) | Connexions SQLite, MySQL/MariaDB, PostgreSQL et SQL Server; connexion par défaut pilotée par `DB_CONNECTION`. Ne contient pas les valeurs locales effectives de `.env`. |
 | [config/session.php](config/session.php) | Driver par défaut `file`, durée de secours 10 080 minutes, cookie et répertoire de stockage. La valeur effective peut être remplacée par l'environnement. |
 | [config/meh.php](config/meh.php) | Regroupe les quatre paramètres `MEH_ADMIN_*` dans `meh.initial_admin`; ne contient pas leurs valeurs locales. |
-| [config/navigation.php](config/navigation.php) | Menus associés aux trois codes de rôle; l'entrée de journaux ADMIN est marquée « À venir ». Le menu n'est pas une barrière d'autorisation. |
+| [config/navigation.php](config/navigation.php) | Menus ADMIN, SG et DIRECTEUR; « Partages » est exposé au DIRECTEUR et « Journaux d'activité » ouvre le journal ADMIN. Le menu n'est pas une barrière d'autorisation. |
 | [config/app.php](config/app.php) | Nom, environnement, fuseau UTC, locale, clé de chiffrement et mode maintenance. La locale de secours est anglaise alors que les vues ont `lang="fr"`. |
 | [config/cache.php](config/cache.php) | Pilotes de cache, dont `array`, `database` et `file`. |
 | [config/queue.php](config/queue.php) | Pilotes de file et tables/jobs. Les tests utilisent une file synchrone. |
-| [config/mail.php](config/mail.php) | Mailers configurables; l'exemple utilise le journal. Aucun flux de notification métier par courriel n'est raccordé. |
-| [config/filesystems.php](config/filesystems.php) | Disques local/public/S3 et lien `public/storage`; ne constitue pas un workflow de pièces jointes d'activité. |
+| [config/mail.php](config/mail.php) | Mailers configurables; le mailer par défaut est `log`. Le contrôleur du partage envoie le lien de vérification via `ShareEmailVerificationMail`; avec `log`, il n'y a pas d'envoi réel au visiteur. |
+| [config/filesystems.php](config/filesystems.php) | Le disque `local` pointe vers `storage/app/private`, le disque public vers `storage/app/public`, et un disque S3 est configurable. Le partage diffuse les fichiers du disque local par une route contrôlée; aucun téléchargement interne standard n'a été trouvé. |
 | [config/logging.php](config/logging.php) | Canaux Monolog et emplacement des journaux sous [storage/logs/](storage/logs/). |
 | [config/services.php](config/services.php) | Paramètres génériques de fournisseurs tiers, pris depuis l'environnement. |
 
@@ -206,7 +227,7 @@ flowchart TD
 
 ### 4.4 Base de données : migrations, seeders et factory
 
-Les migrations définissent les tables et contraintes; elles ne décrivent pas à elles seules le comportement des écrans. Toutes les clés étrangères métier observées sont configurées pour empêcher la suppression de lignes référencées (`restrictOnDelete`).
+Les migrations définissent les tables et contraintes; elles ne décrivent pas à elles seules le comportement des écrans. Le dépôt contient 29 fichiers de migration, dont les migrations d'activités, catégories, partage public et classification du journal d'administration. Leur présence ne prouve pas qu'elles aient toutes été appliquées à une base; cet état dépend de l'environnement.
 
 | Migration | Schéma créé |
 |---|---|
@@ -226,23 +247,29 @@ Les migrations définissent les tables et contraintes; elles ne décrivent pas �
 | [database/migrations/2026_11_12_130007_create_activity_share_activities_table.php](database/migrations/2026_11_12_130007_create_activity_share_activities_table.php) | Table pivot des activités liées à un partage. |
 | [database/migrations/2026_11_12_130008_create_share_invitations_table.php](database/migrations/2026_11_12_130008_create_share_invitations_table.php) | `share_invitations`, destinataire, statut, hash de jeton, expiration/acceptation. |
 | [database/migrations/2026_11_12_130010_create_activity_attachments_table.php](database/migrations/2026_11_12_130010_create_activity_attachments_table.php) | `activity_attachments`, métadonnées et chemin de stockage. |
+| [database/migrations/2026_11_20_084244_update_activity_attachments_for_links.php](database/migrations/2026_11_20_084244_update_activity_attachments_for_links.php) | Étend les métadonnées des pièces jointes pour représenter fichiers et liens externes. |
+| [database/migrations/2026_11_20_093512_add_browser_to_user_sessions_table.php](database/migrations/2026_11_20_093512_add_browser_to_user_sessions_table.php) | Ajoute les informations de navigateur aux sessions enregistrées. |
+| [database/migrations/2026_11_23_091059_create_activity_categories_table.php](database/migrations/2026_11_23_091059_create_activity_categories_table.php), les migrations `2026_11_23_092259` à `2026_11_23_095435` | Créent puis complètent les catégories, leur rattachement à une direction, l'identifiant de catégorie des activités, le statut actif/système et les paramètres de couleur. |
 | [database/migrations/2026_11_12_130011_create_notifications_table.php](database/migrations/2026_11_12_130011_create_notifications_table.php) | `notifications`, destinataire, acteur, activité/invitation, contenu et dates de lecture/suppression. |
 | [database/migrations/2026_11_12_130012_create_audit_logs_table.php](database/migrations/2026_11_12_130012_create_audit_logs_table.php) | `audit_logs`, acteur, action, ressource, détails, IP et appareil. |
+| [database/migrations/2026_12_14_121029_add_classification_to_audit_logs_table.php](database/migrations/2026_12_14_121029_add_classification_to_audit_logs_table.php) | Ajoute à `audit_logs` la colonne nullable `classification` (`string`, 40 caractères) et l'index `audit_logs_admin_filters_index` sur `classification`, `created_at`, `actor_id`. Les anciennes traces restent non classées et ne sont pas transformées. |
 | [database/migrations/2026_11_12_130013_create_security_reports_table.php](database/migrations/2026_11_12_130013_create_security_reports_table.php) | `security_reports`, auteur, sujet, trace liée, catégorie, statut et résolution. |
 | [database/migrations/2026_11_15_154933_create_exercice_comptes_table.php](database/migrations/2026_11_15_154933_create_exercice_comptes_table.php) | `exercice_comptes`, table séparée du système d'utilisateurs MEH. |
+| [database/migrations/2026_12_14_090227_extend_activity_shares_for_public_access.php](database/migrations/2026_12_14_090227_extend_activity_shares_for_public_access.php) | Ajoute titre, direction, hash et chiffrement du lien public, durée et suppression logique aux partages; crée `share_visitors` et `share_visitor_accesses`. |
 
 | Seeder/factory | Rôle et précaution |
 |---|---|
-| [database/seeders/DatabaseSeeder.php](database/seeders/DatabaseSeeder.php) | Orchestre `RoleSeeder`, `GroupSeeder`, `DirectionSeeder`, puis `AdminUserSeeder`. Le lancer écrit dans la base sélectionnée. |
+| [database/seeders/DatabaseSeeder.php](database/seeders/DatabaseSeeder.php) | Orchestre `RoleSeeder`, `GroupSeeder`, `DirectionSeeder`, puis `AdminUserSeeder`; il n'appelle pas `ActivityCategorySeeder` ni `ExerciceCompteSeeder`. Le lancer écrit dans la base sélectionnée. |
 | [database/seeders/RoleSeeder.php](database/seeders/RoleSeeder.php) | Crée seulement ADMIN, SG et DIRECTEUR via `firstOrCreate`; ne remplace pas les libellés existants et est idempotent. Aucun rôle CHEF_SERVICE. |
 | [database/seeders/GroupSeeder.php](database/seeders/GroupSeeder.php) / [database/seeders/DirectionSeeder.php](database/seeders/DirectionSeeder.php) | Ne créent actuellement aucune donnée organisationnelle. |
 | [database/seeders/AdminUserSeeder.php](database/seeders/AdminUserSeeder.php) | Crée un premier ADMIN seulement si aucun ADMIN n'existe, depuis `MEH_ADMIN_NAME`, `MEH_ADMIN_FIRSTNAME`, `MEH_ADMIN_EMAIL`, `MEH_ADMIN_PASSWORD`; valide les champs, exige 12 caractères de mot de passe, s'appuie sur le cast hashé de `User` et journalise la création. Il ne modifie pas un ADMIN déjà présent. |
+| [database/seeders/ActivityCategorySeeder.php](database/seeders/ActivityCategorySeeder.php) | Crée/actualise la catégorie système « Sans catégorie » et l'associe aux activités sans catégorie. Il n'est pas appelé par `DatabaseSeeder`; si aucune catégorie système n'existe, la création d'activité sans catégorie échoue avec une validation explicite. |
 | [database/seeders/ExerciceCompteSeeder.php](database/seeders/ExerciceCompteSeeder.php) | Seeder de prototype avec des données d'exercice inscrites dans le code; il n'est pas appelé par `DatabaseSeeder`. Ne pas le lancer dans une base réelle. |
 | [database/factories/UserFactory.php](database/factories/UserFactory.php) | Factory Laravel de base. Elle ne renseigne pas tous les champs métier obligatoires présents dans `users`; vérifier ses besoins avant de l'utiliser telle quelle pour fabriquer un utilisateur de test. |
 
 ### 4.5 Interface, ressources et vues
 
-L'interface web principale est rendue avec Blade. Les vues partagées sont des composants Blade simples; aucun composant Livewire ni attribut `wire:` n'a été trouvé dans les vues actuelles.
+L'interface web principale est rendue avec Blade. Livewire est utilisé pour la modale des détails d'activité et le tableau interactif ADMIN des utilisateurs; le formulaire de gestion des Partages utilise Blade et du JavaScript natif.
 
 | Fichier(s) | Rôle et moment d'intervention |
 |---|---|
@@ -253,19 +280,26 @@ L'interface web principale est rendue avec Blade. Les vues partagées sont des c
 | [resources/views/components/form/field.blade.php](resources/views/components/form/field.blade.php), [resources/views/components/form/errors.blade.php](resources/views/components/form/errors.blade.php), [resources/views/components/ui/status-message.blade.php](resources/views/components/ui/status-message.blade.php) | Champ réutilisable avec erreur, résumé des validations et message flash de résultat. |
 | [resources/views/welcome.blade.php](resources/views/welcome.blade.php) | Accueil public avec liens nommés vers connexion et demande de compte. |
 | [resources/views/auth/login.blade.php](resources/views/auth/login.blade.php) | Formulaire de connexion avec jeton CSRF, identifiants et option « se souvenir de moi ». |
-| [resources/views/auth/sessions.blade.php](resources/views/auth/sessions.blade.php) | Tableau des sessions du compte connecté et révocation d'une session distante appartenant à ce même compte. Vue actuellement autonome, non habillée par le layout partagé; son texte d'état comporte un libellé anglais résiduel. |
+| [resources/views/auth/sessions.blade.php](resources/views/auth/sessions.blade.php), [resources/views/profile/sessions.blade.php](resources/views/profile/sessions.blade.php) | Deux écrans de sessions sont raccordés : la liste/révocation depuis `/sessions` et la page de sécurité du profil; le signalement d'une session est affiché comme désactivé dans l'écran profil. |
 | [resources/views/account-requests/create.blade.php](resources/views/account-requests/create.blade.php) | Formulaire public de demande, choix des rôles exposés par le contrôleur, direction dynamique requise côté navigateur pour DIRECTEUR; la validation serveur reste déterminante. |
-| [resources/views/dashboard/role-home.blade.php](resources/views/dashboard/role-home.blade.php) | Page d'accueil provisoire commune au SG et au DIRECTEUR; annonce que leurs modules seront ajoutés progressivement. |
-| [resources/views/admin/dashboard.blade.php](resources/views/admin/dashboard.blade.php) | Tableau de bord ADMIN et liens vers les modules disponibles; journaux d'activité annoncés comme à venir. |
+| [resources/views/dashboard/director/home.blade.php](resources/views/dashboard/director/home.blade.php), [resources/views/dashboard/sg/home.blade.php](resources/views/dashboard/sg/home.blade.php) | Accueil DIRECTEUR avec calendrier; accueil SG encore essentiellement une page d'accueil et des liens vers la liste des directions. |
+| [resources/views/dashboard/director/activities/](resources/views/dashboard/director/activities/), [resources/views/dashboard/sg/directions/](resources/views/dashboard/sg/directions/) | Listes de publiées, brouillons/archives pour le directeur et consultation/gestion des activités visibles par le SG selon leurs droits. |
+| [resources/views/activities/create.blade.php](resources/views/activities/create.blade.php) | Formulaire partagé de création/modification, catégories, responsables et ressources; la modification ne raccorde pas un remplacement/suppression complet des pièces jointes. |
+| [resources/views/components/dashboard/](resources/views/components/dashboard/), [resources/views/livewire/activity-modal.blade.php](resources/views/livewire/activity-modal.blade.php) | Composants d'affichage des activités et détail Livewire chargé par les pages du calendrier. |
+| [resources/views/dashboard/director/shares/](resources/views/dashboard/director/shares/), [resources/views/public/shares/](resources/views/public/shares/) | Gestion des conteneurs et visiteurs par le directeur; identification publique, confirmation de courriel et affichage lecture seule pour les visiteurs reconnus. |
+| [resources/views/emails/share-email-verification.blade.php](resources/views/emails/share-email-verification.blade.php) | Courriel de vérification du visiteur; l'envoi effectif dépend du mailer configuré. |
+| [resources/views/dashboard/director/activities/historique.blade.php](resources/views/dashboard/director/activities/historique.blade.php) | Page « Historiques » actuelle : liste/statistiques d'activités, sans affichage des enregistrements `activity_versions`. |
+| [resources/views/admin/dashboard.blade.php](resources/views/admin/dashboard.blade.php), [resources/views/admin/audit-logs/index.blade.php](resources/views/admin/audit-logs/index.blade.php) | Le tableau de bord ADMIN ouvre le journal; la page liste les entrées en lecture seule et permet les filtres de classification, dates et administrateur. |
 | [resources/views/admin/account-requests/index.blade.php](resources/views/admin/account-requests/index.blade.php) / [resources/views/admin/account-requests/show.blade.php](resources/views/admin/account-requests/show.blade.php) | Liste filtrable, détail/historique, actions de décision visibles seulement pour une demande en attente, confirmations explicites et motif optionnel de refus. |
 | [resources/views/admin/users/index.blade.php](resources/views/admin/users/index.blade.php), [resources/views/admin/users/show.blade.php](resources/views/admin/users/show.blade.php) | Liste avec recherche, filtres, pagination, actions par état; fiche avec nombre de sessions actives et actions d'administration. |
 | [resources/views/admin/users/_form.blade.php](resources/views/admin/users/_form.blade.php), [resources/views/admin/users/create.blade.php](resources/views/admin/users/create.blade.php), [resources/views/admin/users/edit.blade.php](resources/views/admin/users/edit.blade.php) | Formulaire partagé de création/modification, champs du compte, sélection rôle/direction et mot de passe optionnel à la modification. Les règles JavaScript d'affichage ne remplacent pas la validation métier. |
 | [resources/views/admin/groups/index.blade.php](resources/views/admin/groups/index.blade.php), [resources/views/admin/groups/_form.blade.php](resources/views/admin/groups/_form.blade.php), [resources/views/admin/groups/create.blade.php](resources/views/admin/groups/create.blade.php), [resources/views/admin/groups/edit.blade.php](resources/views/admin/groups/edit.blade.php) | Écrans ADMIN de consultation, création et modification des groupes; pas de suppression. |
 | [resources/views/admin/directions/index.blade.php](resources/views/admin/directions/index.blade.php), [resources/views/admin/directions/_form.blade.php](resources/views/admin/directions/_form.blade.php), [resources/views/admin/directions/create.blade.php](resources/views/admin/directions/create.blade.php), [resources/views/admin/directions/edit.blade.php](resources/views/admin/directions/edit.blade.php) | Écrans ADMIN de consultation, création et modification des directions/groupe de rattachement; pas de suppression. |
-| [resources/views/administrateur.blade.php](resources/views/administrateur.blade.php), [resources/views/exercice/connexion.blade.php](resources/views/exercice/connexion.blade.php) | Vues vides ou prototypes historiques, sans route fonctionnelle actuelle; ne pas prendre comme écrans d'administration ou d'authentification en service. |
+| [resources/views/exercice/connexion.blade.php](resources/views/exercice/connexion.blade.php), [resources/views/exercice/accueil.blade.php](resources/views/exercice/accueil.blade.php) | Interface de l'espace Exercice, séparée des comptes MEH. Les routes existent mais le rôle produit de cet espace n'est pas établi. |
 | [resources/css/meh.css](resources/css/meh.css) | Feuille de style centralisée de l'interface actuelle : structure, formulaires, tableaux, états et adaptations responsive. C'est le fichier CSS principal des layouts partagés. |
 | [resources/css/app.css](resources/css/app.css) | Point d'entrée Tailwind CSS 4. Il est compilé par Vite, mais les layouts partagés consultés ne le chargent pas; la vue historique `administrateur.blade.php` est la seule à le référencer avec le JavaScript. |
-| [resources/js/app.js](resources/js/app.js) | Initialise FullCalendar seulement si `#calendar` existe; importe les vues mois/semaine/jour/liste et la locale française, avec `events: []`. Aucun calendrier MEH alimenté en activités n'est actuellement raccordé. |
+| [resources/js/app.js](resources/js/app.js), [resources/js/calendar.js](resources/js/calendar.js) | Le layout authentifié charge `app.js`, qui importe `calendar.js`; celui-ci consomme les événements JSON fournis par les pages du directeur, utilise FullCalendar en français et ouvre la modale Livewire au clic. |
+| [app/Livewire/ActivityModal.php](app/Livewire/ActivityModal.php), [app/Livewire/Admin/UserTable.php](app/Livewire/Admin/UserTable.php) | Composants Livewire actifs : détail d'activité publié de la direction du directeur et recherche/filtrage/pagination du tableau utilisateur ADMIN. La modale refait les contrôles d'accès côté serveur. |
 | [public/index.php](public/index.php), [public/.htaccess](public/.htaccess) | Entrée HTTP et règles de réécriture Apache vers le front controller. |
 | [public/build/](public/build/), [node_modules/](node_modules/), [vendor/](vendor/), [storage/](storage/) | Répertoires générés/dépendances/données d'exécution. Ne pas modifier à la main pour faire évoluer le code; reconstruire les assets avec Vite et conserver les données de [storage/](storage/). |
 
@@ -282,9 +316,15 @@ Les manifestes déclarent Livewire, Tailwind CSS et FullCalendar. Dans les vues 
 | [tests/Feature/D5AccountManagementTest.php](tests/Feature/D5AccountManagementTest.php) | Demandes et décisions, gestion des comptes, unicité de l'affectation DIRECTEUR, sessions lors de la désactivation, et traces d'audit sans informations d'identification. |
 | [tests/Feature/AdminAccountWorkspaceTest.php](tests/Feature/AdminAccountWorkspaceTest.php) | Filtres/détails des demandes et utilisateurs, confidentialité, actions de compte, déconnexion forcée et refus des rôles non ADMIN. |
 | [tests/Feature/AdminGroupDirectionTest.php](tests/Feature/AdminGroupDirectionTest.php) | CRUD autorisé (création/modification/lecture), validation, unicité et accès ADMIN aux groupes et directions. |
+| [tests/Feature/AdminActivityCategoryManagementTest.php](tests/Feature/AdminActivityCategoryManagementTest.php) | Consultation, création, modification et refus d'accès non-ADMIN à la gestion des catégories. |
+| [tests/Feature/AdminAuditLogTest.php](tests/Feature/AdminAuditLogTest.php) | Journalisation des comptes, changements de rôle, directions et catégories; filtres, refus d'accès non-ADMIN, confidentialité des valeurs et immutabilité via Eloquent. |
 | [tests/Feature/PublicAccountRequestDirectionTest.php](tests/Feature/PublicAccountRequestDirectionTest.php) | Rôles publics, choix des directions, cas DIRECTEUR sans direction, et refus d'une demande ADMIN forgée. |
 | [tests/Feature/AdminUserSeederTest.php](tests/Feature/AdminUserSeederTest.php), [tests/Feature/DatabaseSeederTest.php](tests/Feature/DatabaseSeederTest.php), [tests/Feature/RoleSeederTest.php](tests/Feature/RoleSeederTest.php), [tests/Feature/GroupSeederTest.php](tests/Feature/GroupSeederTest.php), [tests/Feature/DirectionSeederTest.php](tests/Feature/DirectionSeederTest.php) | Contrats du seeder ADMIN initial, orchestration, rôles système, et absence de données d'organisation artificielles. |
 | [tests/Feature/AuthorizationAccessTest.php](tests/Feature/AuthorizationAccessTest.php) | Règles de rôles et séparation des directions, y compris les checks des policies Activity/Direction. |
+| [tests/Feature/ActivityCreationVersionTest.php](tests/Feature/ActivityCreationVersionTest.php) | Création/version de référence, modification, publication, archivage/désarchivage, suppression logique et limites d'accès DIRECTEUR/SG/ADMIN. |
+| [tests/Feature/ActivityModalTest.php](tests/Feature/ActivityModalTest.php) | Détails Livewire d'une activité publiée, refus des autres directions, brouillons, archives et activités supprimées. |
+| [tests/Feature/ActivitySharingTest.php](tests/Feature/ActivitySharingTest.php) | Conteneurs, sélection par direction/statut, confirmation d'e-mail explicite, accès lecture seule, fichiers privés, révocation, expiration, anciennes lignes et retrait d'activités lors de l'archivage/suppression. |
+| [tests/Feature/UserProfileTest.php](tests/Feature/UserProfileTest.php), [tests/Feature/AdminUserTableTest.php](tests/Feature/AdminUserTableTest.php) | Profil/mot de passe et limites de l'interface des sessions; filtrage interactif de la liste des utilisateurs. Le test de changement de mot de passe ne démontre pas la révocation de toutes les sessions. |
 | [tests/Feature/ExampleTest.php](tests/Feature/ExampleTest.php), [tests/Unit/ExampleTest.php](tests/Unit/ExampleTest.php) | Tests Laravel/PHPUnit d'exemple; à distinguer des scénarios métier dédiés. |
 
 ## 5. Fonctionnement des couches Laravel
@@ -325,9 +365,9 @@ Une vue Blade produit du HTML à partir des données fournies par le contrôleur
 
 Les formulaires de modification doivent inclure le jeton CSRF (`@csrf`). Pour les méthodes non prises en charge nativement par HTML, Blade simule PUT/PATCH avec `@method`. Le code d'affichage ne doit jamais exposer de hash de session ou de mot de passe.
 
-### CSS, JavaScript et Vite
+### CSS, JavaScript, Livewire et Vite
 
-Vite compile les entrées listées dans [vite.config.js](vite.config.js), puis `@vite` charge les fichiers construits. `meh.css` porte actuellement la présentation des layouts partagés. `app.js` initialise un calendrier vide si un élément `#calendar` existe; aucune gestion d'activités n'envoie actuellement des événements à ce calendrier.
+Vite compile les entrées listées dans [vite.config.js](vite.config.js), puis le layout authentifié charge `meh.css`, `calendar.css` et `app.js`. `app.js` importe [calendar.js](resources/js/calendar.js); les vues DIRECTEUR fournissent les événements JSON à FullCalendar. Les clics ouvrent [ActivityModal](app/Livewire/ActivityModal.php), qui recharge l'activité et revérifie son statut et sa direction. Livewire sert aussi au tableau ADMIN des utilisateurs. La présentation principale reste Blade avec CSS dédié; la présence de Tailwind dans les dépendances ne signifie pas que les layouts chargent `app.css`.
 
 ### Configuration
 
@@ -337,19 +377,39 @@ Les fichiers de [config/](config/) donnent des valeurs par défaut et lisent les
 
 | Domaine | Code réellement raccordé | Ce qui reste à distinguer |
 |---|---|---|
-| Authentification | Connexion/déconnexion par guard web, vérification du statut `ACTIVE`, mise à jour de `last_login`; routes dans [routes/web.php](routes/web.php) et contrôleur [AuthenticatedSessionController](app/Http/Controllers/Auth/AuthenticatedSessionController.php). | Pas de routes observées pour oubli/réinitialisation de mot de passe, vérification d'adresse, verrouillage après cinq échecs ou 2FA. Le broker existe dans la configuration seulement. |
-| Sessions | Registre `user_sessions`, hash SHA-256, mise à jour à chaque requête web authentifiée, liste/révocation personnelle, révocation globale ADMIN et conservation des lignes historiques. | L'interruption d'une session distante inactive se produit lors de sa prochaine requête. La vue des sessions est plus rudimentaire que le layout partagé. |
-| Rôles | Seuls ADMIN, SG et DIRECTEUR sont ajoutés par `RoleSeeder`; Gates et modèles vérifient ces rôles. | Ne pas réintroduire CHEF_SERVICE. Le menu ne confère pas d'autorité. |
-| Demandes de comptes | Formulaire public, rôles SG/DIRECTEUR, direction obligatoire pour un directeur, filtres et détails ADMIN, approbation/refus transactionnels, contrôles et audit. | Les décisions demeurent dans les routes `/admin/account-requests`; ne pas les déplacer vers la gestion des utilisateurs. |
-| Gestion des utilisateurs | Recherche/filtres/pagination, détails, création/modification, activation/désactivation, sessions actives, révocation forcée; policies et service métier utilisés. | Conserver les protections contre le retrait du dernier ADMIN et l'affectation concurrente de directeurs. |
-| Groupes et directions | Écrans ADMIN de consultation/création/modification et formulaire public alimenté par les directions. Suppression non proposée et clés étrangères restrictives. | [directive.md](directive.md) demande que ces changements soient audités, mais les contrôleurs observés ne journalisent pas ces écritures. C'est un écart à résoudre explicitement avant de présenter cette traçabilité comme faite. |
-| Activités/plannings | Migrations et modèles pour activités, participants, versions, reports, archivage/suppression logique; `ActivityPolicy` teste des droits de base. | Aucun contrôleur/route/vue de gestion d'activités n'a été trouvé. Les espaces SG/DIRECTEUR restent des placeholders et FullCalendar a une liste d'événements vide. |
-| Partage/invitations | Tables, modèles et relations pour partages, activités partagées et invitations à jeton hashé. | Pas de service, contrôleur, route ni écran opérationnel identifié; les règles de destinataire et d'expiration ne doivent pas être supposées. |
-| Notifications | Table et deux modèles possibles de `notifications`; la relation `User::notifications()` cible `UserNotification`. | Pas de workflow de création/lecture côté interface ni de routes relevées; `NotificationService.php` est un doublon de modèle mal nommé. |
-| Audit | Les services de compte et de demande enregistrent des actions dans `audit_logs`; la table et le modèle existent. | Aucun écran de journal général n'est disponible; navigation ADMIN indique « À venir ». L'immutabilité métier souhaitée n'est pas imposée par une contrainte SQL ou par le modèle seul. |
-| Signalements de sécurité | Table et modèle `SecurityReport`. | Pas de traitement web ou d'alerte ADMIN raccordé trouvé. |
-| Administration | Tableau ADMIN, demandes, comptes, groupes et directions accessibles par route protégée. | Plusieurs modules visibles dans le référentiel fonctionnel sont encore à construire; l'interface actuelle est provisoire. |
-| Exercice pédagogique | Migration/modèle et contrôleur/vue de connexion séparés. | Non raccordé à [routes/web.php](routes/web.php); ne pas confondre ses données ou son seeder avec la sécurité de l'application MEH. |
+| Authentification | Connexion/déconnexion par guard web, compte actif requis, redirection selon ADMIN/SG/DIRECTEUR; le middleware [TrackUserSession](app/Http/Middleware/TrackUserSession.php) vérifie le registre à chaque requête authentifiée. | Le broker de réinitialisation existe mais aucune route de récupération n'est définie. Aucun throttling/lockout de connexion après cinq échecs n'a été trouvé, contrairement à [directive.md](directive.md). |
+| Sessions et profil | Liste/révocation des sessions propres, révocation forcée ADMIN, désactivation qui invalide les sessions, modification du profil et du mot de passe. Le hash de session est conservé dans `user_sessions`. | Le changement de mot de passe par l'utilisateur ne révoque pas ses sessions, contrairement à la règle validée de la directive. Les changements de session sont vérifiés par le middleware à la prochaine requête. |
+| Rôles et autorisations | Rôles utilisés : ADMIN, SG et DIRECTEUR. Routes authentifiées protégées par `auth` et des Gates `can:admin`, `can:sg`, `can:director`; le middleware web suit aussi les sessions. | Les masques de navigation ne sont pas une autorisation. Certaines actions d'activité appliquent des vérifications explicites dans le contrôleur plutôt qu'une Policy unique. |
+| Demandes et comptes | Formulaire public de demande SG/DIRECTEUR; traitement ADMIN; `AccountRequestService` et `UserAccountService` valident les règles, agissent en transaction et écrivent des traces. Gestion ADMIN de comptes, rôles, directions et sessions. | Création publique d'un compte ADMIN interdite; les protections du dernier ADMIN et de l'unicité d'un directeur doivent être conservées. Pas de parcours de récupération de mot de passe raccordé. |
+| Groupes, directions et catégories | ADMIN peut consulter/créer/modifier les groupes, directions et catégories. Les catégories peuvent être globales ou directionnelles, actives/inactives; le formulaire d'activité ne propose que les catégories actives globales ou de sa direction. | Aucune suppression de groupe/direction/catégorie n'est proposée. Écart à clarifier : [reglesPlanning.md](reglesPlanning.md) attribue au directeur la gestion des catégories de sa direction, mais les routes de catégories exigent ADMIN. Les changements de groupes/directions/catégories ne sont pas raccordés à l'audit général. |
+| Activités | DIRECTEUR voit publiées, brouillons et archives de sa direction; il peut gérer les activités de cette direction, y compris celles créées par le SG. SG consulte les publiées des directions et ne voit que ses propres brouillons; ses modifications sont limitées à ses propres activités. Création, modification, publication, archivage/désarchivage pour le directeur, suppression logique, participants, liens et versions sont raccordés. | ADMIN n'a pas de routes de gestion des activités. Le report est implémenté comme méthode et tables, mais aucune route n'expose l'action affichée. Sans catégorie fournie, l'activité requiert la catégorie système créée par `ActivityCategorySeeder`, qui n'est pas appelé par `DatabaseSeeder`. Le désarchivage est disponible au directeur; aucune restauration des suppressions logiques ni suppression définitive par route n'a été trouvée. Les droits SG sur l'archivage et la suppression restent à confronter au référentiel. |
+| Calendrier et détail | Accueil et page Planning du DIRECTEUR alimentent FullCalendar avec les activités publiées de sa direction; affichage mois/semaine/jour/liste et modale Livewire au clic. | Le calendrier est un parcours DIRECTEUR, pas un calendrier général du SG. La modale ne montre que les activités publiées, non archivées et de la direction du directeur. Le reste des usages calendrier n'est pas établi par ces routes. |
+| Pièces jointes et liens | Création d'activité accepte des fichiers privés (types contrôlés, 20 Mo par fichier, 100 Mo au total) et des liens HTTP/HTTPS. Dans le partage, le téléchargement de fichiers revérifie visiteur, partage, activité publiée et rattachement au conteneur. | Aucune route interne de téléchargement d'un fichier d'activité n'a été trouvée; le téléchargement repéré est celui du partage public vérifié. Le contrôleur d'édition ne traite pas les uploads existants comme un parcours complet de remplacement/suppression. |
+| Partage | DIRECTEUR crée et gère ses conteneurs, ajoute des activités publiées de sa direction, choisit 24 h/7/30 jours, récupère ou fait tourner le lien, désactive/supprime le conteneur et révoque des visiteurs vérifiés. Les activités sont sélectionnées explicitement et leurs changements publiés restent visibles. | L'envoi de l'e-mail de vérification est requis pour le parcours visiteur, mais le mailer par défaut est `log`. Les partages sont liés à leur créateur; le transfert lors d'un départ/changement de directeur n'est pas traité. La désactivation du compte propriétaire révoque ses sessions mais ne désactive pas ses conteneurs : le contrôle d'accès public vérifie l'état du partage, pas l'état du compte propriétaire. Le modèle d'invitation initial n'est pas le mécanisme de visiteurs actuellement utilisé. |
+| Visiteurs du partage | Toute personne disposant du lien arrive sur l'identification; nom déclaré, e-mail vérifié au moyen d'un lien à usage unique d'une heure puis clic explicite. Le cookie d'accès dure au plus 30 jours; contenu mensuel en lecture seule. | L'accès dépend du transport courriel et de l'`APP_URL` réellement configurés. L'adresse e-mail seule est vérifiée; le nom est déclaratif. |
+| Historique, audit et notifications | `ActivityVersionService` stocke une référence et des diffs sur les champs suivis. Le journal ADMIN couvre les opérations administratives décrites dans la section [Journal d'administration](#journal-dadministration-actions-admin). | Le journal ADMIN est distinct de l'historique métier des activités. La page DIRECTEUR « Historiques » liste les activités courantes sans parcourir leurs versions; aucun périmètre métier commun au Directeur et au SG n'est établi. Les groupes, activités et partages ne sont pas couverts par le journal ADMIN. Aucun centre de notifications ou workflow de signalement n'est raccordé; le fichier `NotificationService.php` ne contient pas une classe de service. |
+| Exercice | Routes et contrôleur dédiés pour connexion, recherche, accueil et déconnexion d'un `ExerciceCompte`; table et vues distinctes des utilisateurs MEH. | Parcours isolé, absent de la navigation par rôle et utilisant une clé de session parallèle au guard MEH. Sa finalité, ses utilisateurs et son niveau d'exigence opérationnelle ne sont pas documentés dans le code examiné. |
+
+### Journal d'administration (actions ADMIN)
+
+Le journal est accessible depuis l'espace ADMIN, par l'entrée « Journaux d'activité » de la navigation et la carte du tableau de bord. Son URL est `GET /admin/audit-logs` et son nom de route est `admin.audit-logs.index`. La route appartient au groupe `auth` et `can:admin`; le Gate `admin` vérifie le rôle existant `ADMIN`. SG, DIRECTEUR et les visiteurs non authentifiés ne sont pas autorisés. La navigation n'est qu'un raccourci : le contrôle est appliqué côté serveur.
+
+Les écritures classées sont créées par [AccountAuditService](app/Services/AccountAuditService.php) dans la transaction de l'opération métier. Les classifications persistées dans `audit_logs.classification` et leurs actions sont :
+
+| Classification | Actions consignées | Données avant/après utiles |
+|---|---|---|
+| Comptes | Création (`user.created`), création après approbation d'une demande (`user.created_from_account_request`), modification (`user.updated`) et désactivation (`user.deactivated`). | Nom, prénom, e-mail, rôle (identifiant et code), direction (identifiant et nom) et statut. Les créations ont un état « avant » nul. |
+| Rôles et accès | Changement de rôle (`user.role_changed`) lors d'une modification de compte qui change effectivement le rôle. La modification du compte est aussi visible dans « Comptes ». | Code du rôle avant et après. Les permissions sont fixées par les Gates/Policies du code; aucune interface de modification de permissions n'existe, donc ces changements ne sont pas journalisés. |
+| Directions | Création (`direction.created`) et modification (`direction.updated`). | Groupe (identifiant et nom), nom, code et description. |
+| Catégories | Création (`category.created`) et modification (`category.updated`). | Direction (identifiant et nom), nom, description, couleur et état actif. |
+
+Chaque entrée classée conserve `actor_id`, `created_at`, `action`, `entity_type`, `entity_id` et un objet JSON dans `description` pour les valeurs « before »/« after ». La page affiche l'administrateur, la date et l'heure, une action libellée, la cible et les changements; les résultats sont triés du plus récent au plus ancien et paginés par 25. Les filtres sont la classification, la période (`date_from` / `date_to`) et l'administrateur (`actor_id`).
+
+Les instantanés destinés au journal n'incluent ni mot de passe, ni numéro de téléphone, ni jeton/secret. Ils incluent des données d'identification nécessaires telles que nom et e-mail. Les champs descriptifs de direction et de catégorie sont consignés avant/après; ne pas y saisir de secret. Les opérations refusées ou échouées ne sont pas consignées. La page est en lecture seule, sans route d'édition ou de suppression; le modèle [AuditLog](app/Models/AuditLog.php) bloque aussi les mises à jour et suppressions Eloquent. Ce garde-fou n'empêche pas une modification directe de la base par SQL.
+
+Le journal couvre les actions d'administration, pas l'historique métier des activités destiné au Directeur et au SG. L'écran « Historiques » actuel est côté Directeur et n'affiche pas les versions `activity_versions`; un périmètre métier commun, ses utilisateurs et ses règles restent à définir.
+
+Limites actuelles : aucun export n'est proposé; aucune durée de conservation ou suppression automatique n'est définie. La page sélectionne seulement les lignes avec `classification` non nulle : les anciennes traces générales d'`audit_logs` n'ayant pas de classification peuvent donc ne pas apparaître; aucune conversion automatique n'est prévue.
 
 ## 7. Modèle de données
 
@@ -360,21 +420,27 @@ erDiagram
     GROUPS ||--o{ DIRECTIONS : regroupe
     ROLES ||--o{ USERS : attribue
     DIRECTIONS ||--o{ USERS : rattache
+    DIRECTIONS ||--o{ ACTIVITY_CATEGORIES : classe
     USERS ||--o{ USER_SESSIONS : ouvre
     DIRECTIONS ||--o{ ACTIVITIES : planifie
     USERS ||--o{ ACTIVITIES : cree
+    ACTIVITY_CATEGORIES ||--o{ ACTIVITIES : categorise
     ACTIVITIES ||--o{ ACTIVITY_PEOPLE : associe
     ACTIVITIES ||--o{ ACTIVITY_VERSIONS : versionne
     ACTIVITIES ||--o{ ACTIVITY_RESCHEDULES : reporte
     ACTIVITIES ||--o{ ACTIVITY_ATTACHMENTS : documente
-    USERS ||--o{ ACCOUNT_REQUESTS : examine
-    ROLES ||--o{ ACCOUNT_REQUESTS : demande
-    ACTIVITY_SHARES ||--o{ SHARE_INVITATIONS : invite
+    USERS ||--o{ ACTIVITY_SHARES : cree
+    DIRECTIONS ||--o{ ACTIVITY_SHARES : delimite
+    ACTIVITY_SHARES ||--o{ SHARE_VISITORS : identifie
+    SHARE_VISITORS ||--o{ SHARE_VISITOR_ACCESSES : autorise
     ACTIVITY_SHARES ||--o{ ACTIVITY_SHARE_ACTIVITIES : partage
     ACTIVITIES ||--o{ ACTIVITY_SHARE_ACTIVITIES : inclus
+    USERS ||--o{ ACCOUNT_REQUESTS : examine
+    ROLES ||--o{ ACCOUNT_REQUESTS : demande
     USERS ||--o{ NOTIFICATIONS : recoit
     USERS ||--o{ AUDIT_LOGS : agit
     AUDIT_LOGS ||--o{ SECURITY_REPORTS : reference
+    ACTIVITY_SHARES ||--o{ SHARE_INVITATIONS : legacy
 ```
 
 Repères importants :
@@ -382,7 +448,8 @@ Repères importants :
 - Une direction appartient à un groupe; un utilisateur appartient à un rôle et peut être associé à une direction.
 - Les données de session sont dans `user_sessions`; Laravel utilise aussi son propre stockage de session configuré séparément (dans l'exemple, fichiers). Le hash de session sert à vérifier l'enregistrement sans stocker l'identifiant brut.
 - Une activité porte `direction_id` et `created_by`. Les tables enfants conservent participants, versions, reports, pièces jointes et partage.
-- `activity_share_activities` est une table pivot entre partages et activités. `share_invitations` dépend d'un partage.
+- `activity_share_activities` est la sélection explicite d'activités d'un conteneur. `share_visitors` conserve les identités et vérifications; `share_visitor_accesses` conserve les jetons d'appareil sous forme hachée et leur expiration/révocation.
+- `share_invitations` est la structure initiale d'invitation par adresse. Le parcours web actuel de partage public utilise plutôt `share_visitors` et `share_visitor_accesses`; ne pas assimiler ces deux modèles.
 - `notifications` a deux représentations Eloquent. Avant de modifier le schéma ou la relation utilisateur, comprendre la différence entre [Notification](app/Models/Notification.php) et [UserNotification](app/Models/UserNotification.php).
 - Les relations exactes et contraintes figurent dans les migrations de la section [4.4](#migrations-seeders).
 
@@ -522,7 +589,9 @@ php artisan route:list
 
 Le premier test ciblé peut être remplacé par le chemin du fichier directement couvert. `php artisan route:list` sert à contrôler les routes enregistrées et leurs middleware; il ne remplace pas les tests de refus d'accès.
 
-Pour les changements de compte ou session, commencer par les tests correspondants parmi `AdminAccountWorkspaceTest`, `D5AccountManagementTest`, `UserSessionAuthenticationTest` et `DashboardAccessTest`, puis lancer la suite complète si le périmètre le justifie.
+Pour les changements de compte ou session, commencer par les tests correspondants parmi `AdminAccountWorkspaceTest`, `D5AccountManagementTest`, `UserSessionAuthenticationTest`, `UserProfileTest` et `DashboardAccessTest`.
+
+Pour les changements d'activité, de calendrier, de catégories ou de Partage, sélectionner respectivement `ActivityCreationVersionTest`, `ActivityModalTest`, `AdminActivityCategoryManagementTest` ou `ActivitySharingTest`. Les tests de Partage couvrent notamment les URLs directes, les activités d'une autre direction ou non publiées, l'e-mail explicite à usage unique, la lecture seule, les fichiers privés, la révocation, l'expiration et la suppression du lien pivot lors de l'archivage/suppression logique.
 
 Dans le dépôt observé, PHPUnit utilise SQLite `:memory:` et chaque test Laravel utilise une transaction. Le bootstrap refuse `DB_URL` non vide et `TestCase` ne laisse que la connexion SQLite disponible. Ne pas désactiver ces contrôles et ne pas utiliser MariaDB pour les tests automatisés.
 
@@ -535,11 +604,15 @@ Le projet n'a pas de commande `npm test`; les ressources front-end se valident p
 `.env` est local, non versionné et peut contenir des secrets. [`.env.example`](.env.example) est un modèle sans configuration locale réelle. Les paramètres pertinents sont lus par les fichiers de configuration correspondants :
 
 - Base de données : `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` dans [config/database.php](config/database.php).
-- Session : `SESSION_DRIVER`, `SESSION_LIFETIME` et options de cookie dans [config/session.php](config/session.php). L'exemple du dépôt indique `file` et 10 080 minutes.
+- Session : `SESSION_DRIVER`, `SESSION_LIFETIME` et options de cookie dans [config/session.php](config/session.php). L'exemple du dépôt indique `file` et 10 080 minutes (sept jours); l'environnement effectif peut remplacer ces valeurs.
 - Premier ADMIN : `MEH_ADMIN_NAME`, `MEH_ADMIN_FIRSTNAME`, `MEH_ADMIN_EMAIL`, `MEH_ADMIN_PASSWORD`, rassemblés dans [config/meh.php](config/meh.php).
+- Courriel : `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` et `MAIL_FROM_NAME`. `.env.example` choisit `MAIL_MAILER=log`; ce choix journalise le message de vérification au lieu de l'envoyer. Pour une livraison réelle, configurer un transport autorisé et tester la réception; aucune valeur SMTP réelle n'est fournie dans le dépôt.
+- URLs et jetons chiffrés : `APP_URL` doit être l'URL publique correcte, notamment pour les courriels; `APP_KEY` doit être initialisée et conservée stable pour déchiffrer le lien public actif enregistré par le partage.
+- Fichiers : `FILESYSTEM_DISK=local` dans l'exemple. Le disque `local` est privé sous `storage/app/private`; ne pas publier les fichiers d'activité avec `storage:link`.
 - Front-end : `VITE_APP_NAME`, consommé par l'outillage Vite.
 
 Le dépôt ne permet pas de déduire à lui seul la connexion MariaDB actuellement sélectionnée sur une machine : la valeur réelle vient de `.env` et n'est volontairement pas reproduite dans ce guide.
+Le dépôt ne confirme pas que la migration de partage public ni celle de classification du journal d'administration ont été appliquées à une base persistante. Après avoir vérifié que `.env` et `DB_CONNECTION` ciblent bien l'environnement voulu, `php artisan migrate:status` permet de consulter leur état sans appliquer les migrations. Ne pas exécuter une commande de migration avant d'avoir confirmé la base cible.
 
 ### Environnement de test
 
@@ -547,25 +620,28 @@ Le dépôt ne permet pas de déduire à lui seul la connexion MariaDB actuelleme
 
 ### Dépendances observées
 
-Les manifestes déclarent PHP `^8.3`, Laravel `^13.17`, Livewire `^4.4`, Vite 8, Tailwind CSS 4 et FullCalendar 7.1.4. Les versions installées inspectées comprennent PHP 8.5.12, Laravel 13.40.0, Livewire 4.4.8, PHPUnit 12.5.43, Pint 1.32.1, Vite 8.3.8 et Tailwind 4.3.5. Reconsulter les manifestes et fichiers de verrouillage avant d'utiliser une API dépendante d'une version.
+Le manifeste PHP exige PHP `^8.3`; les versions directes relevées par Composer incluent Laravel 13.40.0, Livewire 4.4.8, PHPUnit 12.5.43 et Pint 1.32.1. Le manifeste JavaScript déclare FullCalendar `^7.1.4`, Vite `^8.0.0`, Tailwind CSS `^4.0.0` et Lucide. Consulter les manifestes et fichiers de verrouillage avant d'utiliser une API dépendante d'une version; ces valeurs ne garantissent pas la version réellement déployée.
 
 ## 11. Précautions et points sensibles
 
-1. **Ne pas confondre données préparatoires et parcours terminé.** Les migrations et modèles d'activités ne prouvent pas qu'un planning soit utilisable.
+1. **Ne pas confondre migration et déploiement.** Une migration présente dans Git n'établit pas si elle est appliquée à une base donnée.
 2. **Conserver les rôles V1.** ADMIN, SG et DIRECTEUR uniquement; pas de CHEF_SERVICE.
 3. **Séparer demande et compte.** L'approbation/refus est dans le module de demandes; la fiche utilisateur n'est pas une voie de décision.
 4. **Ne pas contourner les services de compte.** Ils portent la protection du dernier ADMIN, l'affectation exclusive d'un directeur, l'audit et la révocation de session.
 5. **Session ≠ compte.** La révocation globale ne désactive pas le compte; l'activation ne restaure pas de session révoquée.
-6. **Ne jamais stocker ou journaliser l'identifiant brut de session.** `user_sessions` utilise son hash SHA-256; ne pas exposer non plus les secrets dans les vues/logs.
-7. **Ne pas supposer que les audit logs sont techniquement immuables.** Les services les créent, mais le schéma et le modèle seuls n'empêchent pas une écriture SQL de modification/suppression.
-8. **Traçabilité des groupes/directions à compléter.** Le référentiel demande leur audit; les contrôleurs observés n'appellent pas `AccountAuditService`.
-9. **Comprendre les deux modèles de notification.** [Notification](app/Models/Notification.php) et [UserNotification](app/Models/UserNotification.php) ciblent la même table mais ont des comportements de suppression différents. [app/Services/NotificationService.php](app/Services/NotificationService.php) est un doublon mal nommé.
-10. **Sauvegarder avant toute écriture sur une base persistante.** Les migrations, seeders et scripts de mise en place peuvent changer les données. Le script Composer `setup` lance `php artisan migrate --force`; ne pas le lancer sans avoir vérifié la cible et l'état de la base.
-11. **Ne pas modifier une migration déjà appliquée.** Ajouter une migration additive, la tester sur SQLite, puis vérifier sa compatibilité MariaDB et prévoir une sauvegarde/restauration avant application.
-12. **Ne pas exécuter le seeder d'exercice en production.** `ExerciceCompteSeeder` contient des valeurs de compte écrites en dur et ne fait pas partie du seeding normal.
-13. **Ne pas éditer les dossiers générés.** [public/build/](public/build/), [vendor/](vendor/), [node_modules/](node_modules/) et les données de [storage/](storage/) sont produits ou gérés par les outils d'exécution.
-14. **Les règles JavaScript ne sont pas des autorisations.** Toute validation ou restriction de rôle/direction doit aussi être appliquée côté serveur.
-15. **Relire les documents évolutifs.** Le README et certaines sections de `directive.md` ne reflètent pas tous le dernier état du dépôt; mettre les décisions à jour dans le référentiel lorsqu'elles sont confirmées.
+6. **Ne jamais stocker l'identifiant brut d'une session ou d'un accès visiteur.** Les tables de sessions et d'accès visiteur conservent des empreintes; les liens d'e-mail contiennent des jetons temporaires et doivent rester protégés.
+7. **Protéger les fichiers d'activité.** Ils sont écrits sur le disque privé. Le parcours public de Partage vérifie le partage, le visiteur, l'activité publiée et le rattachement; aucun lien direct vers le chemin privé ne doit être ajouté.
+8. **Préserver la clé de chiffrement.** Le jeton public est stocké à la fois hashé (recherche) et chiffré (récupération autorisée). Une rotation/perte d'`APP_KEY` peut empêcher de restituer le lien actif; une rotation du lien en crée un nouveau et invalide l'ancien.
+9. **Ne pas confondre le mailer `log` avec un transport de livraison.** Les courriels de confirmation peuvent contenir des URL à jetons dans les journaux; limiter et protéger leur accès si ce mailer est utilisé.
+10. **Journal ADMIN en lecture seule, sans immutabilité SQL.** L'application ne propose pas de route de modification/suppression et `AuditLog` bloque ces actions Eloquent; une requête SQL directe peut toujours altérer les données. Aucune durée de conservation ou suppression automatique n'est définie.
+11. **Comprendre les deux modèles de notification.** [Notification](app/Models/Notification.php) et [UserNotification](app/Models/UserNotification.php) ciblent la même table avec des comportements différents. [app/Services/NotificationService.php](app/Services/NotificationService.php) ne déclare pas de service de notification.
+12. **Sauvegarder avant toute écriture sur une base persistante.** Les migrations, seeders et scripts de mise en place peuvent changer les données. Le script Composer `setup` lance une migration; vérifier sa cible avant de l'utiliser.
+13. **Ne pas modifier une migration déjà appliquée.** Ajouter une migration additive, la tester sur SQLite, puis vérifier sa compatibilité avec la base cible et prévoir une sauvegarde/restauration.
+14. **Ne pas exécuter le seeder d'exercice en production.** `ExerciceCompteSeeder` est séparé du seeding normal et contient des données de démonstration.
+15. **Les règles JavaScript ne sont pas des autorisations.** Toute validation ou restriction de rôle/direction doit aussi être appliquée côté serveur.
+16. **Clarifier les décisions produit encore ouvertes.** Transfert des partages lors d'un changement de directeur, droits sur les catégories, audit des opérations, récupération/restauration des activités et portée du module Exercice ne doivent pas être déduits d'un écran.
+17. **Statut du compte propriétaire et Partages.** Le code ne désactive pas automatiquement les partages publics lors de la désactivation du compte directeur. Décider si cette continuité est voulue et définir le transfert/traitement des conteneurs.
+18. **Relire les documents évolutifs.** [directive.md](directive.md), [reglesPlanning.md](reglesPlanning.md) et [progress.md](progress.md) contiennent des états ou règles qui peuvent diverger du code actuel; signaler l'écart avant de trancher.
 
 ## 12. Glossaire
 
@@ -592,16 +668,20 @@ Les manifestes déclarent PHP `^8.3`, Laravel `^13.17`, Livewire `^4.4`, Vite 8,
 |---|---|
 | Routes et URL nommées | [routes/web.php](routes/web.php) |
 | Contrôle d'accès et rôles | [app/Providers/AppServiceProvider.php](app/Providers/AppServiceProvider.php), policies dans [app/Policies/](app/Policies/) |
+| Journal d'administration | [AdminAuditLogController.php](app/Http/Controllers/Admin/AdminAuditLogController.php), [AccountAuditService.php](app/Services/AccountAuditService.php), [AuditLog.php](app/Models/AuditLog.php) |
 | Connexion, déconnexion, sessions | [AuthenticatedSessionController.php](app/Http/Controllers/Auth/AuthenticatedSessionController.php), [UserSessionService.php](app/Services/UserSessionService.php), [TrackUserSession.php](app/Http/Middleware/TrackUserSession.php) |
 | Demandes de compte | [AccountRequestController.php](app/Http/Controllers/AccountRequestController.php), [Admin/AccountRequestController.php](app/Http/Controllers/Admin/AccountRequestController.php), [AccountRequestService.php](app/Services/AccountRequestService.php) |
 | Utilisateurs ADMIN | [Admin/UserController.php](app/Http/Controllers/Admin/UserController.php), [UserAccountService.php](app/Services/UserAccountService.php), [UserPolicy.php](app/Policies/UserPolicy.php) |
 | Groupes/directions | [Admin/GroupController.php](app/Http/Controllers/Admin/GroupController.php), [Admin/DirectionController.php](app/Http/Controllers/Admin/DirectionController.php), modèles et migrations correspondants |
+| Catégories et initialisation | [CategorieController.php](app/Http/Controllers/Admin/CategorieController.php), [ActivityCategorySeeder.php](database/seeders/ActivityCategorySeeder.php), [DatabaseSeeder.php](database/seeders/DatabaseSeeder.php) |
+| Activités et versions | [ActivityController.php](app/Http/Controllers/Activity/ActivityController.php), [ActivityPolicy.php](app/Policies/ActivityPolicy.php), [ActivityVersionService.php](app/Services/ActivityVersionService.php) |
+| Calendrier DIRECTEUR | [DirecteurController.php](app/Http/Controllers/Directeur/DirecteurController.php), [calendar.js](resources/js/calendar.js), [ActivityModal.php](app/Livewire/ActivityModal.php) |
+| Partages et visiteurs publics | [ActivityShareController.php](app/Http/Controllers/Directeur/ActivityShareController.php), [PublicActivityShareController.php](app/Http/Controllers/PublicActivityShareController.php), [ShareAccessService.php](app/Services/ShareAccessService.php) |
 | Audit des comptes | [AccountAuditService.php](app/Services/AccountAuditService.php), [AuditLog.php](app/Models/AuditLog.php), tests D5 |
 | Schéma et relations | [database/migrations/](database/migrations/), [app/Models/](app/Models/) |
 | Layout/navigation | [components/layouts/](resources/views/components/layouts/), [config/navigation.php](config/navigation.php) |
 | Champs et messages réutilisables | [components/form/](resources/views/components/form/), [components/ui/](resources/views/components/ui/) |
 | Styles responsive actuels | [resources/css/meh.css](resources/css/meh.css) |
-| Calendrier préparatoire | [resources/js/app.js](resources/js/app.js); actuellement sans événements MEH |
 | Isolation PHPUnit | [phpunit.xml](phpunit.xml), [tests/bootstrap.php](tests/bootstrap.php), [tests/TestCase.php](tests/TestCase.php) |
 | Versions des dépendances | [composer.json](composer.json), [composer.lock](composer.lock), [package.json](package.json), [package-lock.json](package-lock.json) |
 | Règles fonctionnelles | [directive.md](directive.md), en vérifiant les sections datées qui peuvent être périmées |

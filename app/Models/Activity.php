@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -82,5 +83,15 @@ class Activity extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(ActivityAttachment::class);
+    }
+
+    public function shares(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            ActivityShare::class,
+            'activity_share_activities',
+            'activity_id',
+            'share_id',
+        )->withPivot('created_at');
     }
 }

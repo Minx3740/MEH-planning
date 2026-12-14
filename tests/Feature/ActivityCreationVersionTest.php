@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\TrackUserSession;
 use App\Models\Activity;
 use App\Models\ActivityCategory;
 use App\Models\ActivityVersion;
@@ -9,6 +10,7 @@ use App\Models\Direction;
 use App\Models\Group;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 final class ActivityCreationVersionTest extends TestCase
@@ -284,6 +286,134 @@ final class ActivityCreationVersionTest extends TestCase
         $this->assertSame('PUBLISHED', $activity->fresh()->status);
         $this->assertNull($activity->fresh()->archived_at);
         $this->assertNull($activity->fresh()->archived_by);
+    }
+
+    public function test_sg_management_is_limited_to_own_activities_for_direct_urls(): void
+    {
+        $group = Group::query()->create([
+            'name' => 'SG direct access group',
+        ]);
+        $direction = Direction::query()->create([
+            'group_id' => $group->id,
+            'name' => 'SG direct access direction',
+        ]);
+        $sgRole = Role::query()->firstOrCreate([
+            'code' => Role::SG,
+            'name' => 'Secrétariat général',
+        ]);
+        $directorRole = Role::query()->firstOrCreate([
+            'code' => Role::DIRECTEUR,
+            'name' => 'Directeur',
+        ]);
+        $sg = User::query()->create([
+            'role_id' => $sgRole->id,
+            'name' => 'Owner',
+            'firstname' => 'SG',
+            'email' => 'sg.owner.direct@example.test',
+            'password' => bcrypt('password123'),
+            'status' => 'ACTIVE',
+        ]);
+        $director = User::query()->create([
+            'role_id' => $directorRole->id,
+            'direction_id' => $direction->id,
+            'name' => 'Director',
+            'firstname' => 'Foreign',
+            'email' => 'director.foreign.direct@example.test',
+            'password' => bcrypt('password123'),
+            'status' => 'ACTIVE',
+        ]);
+        $otherSg = User::query()->create([
+            'role_id' => $sgRole->id,
+            'name' => 'Other',
+            'firstname' => 'SG',
+            'email' => 'sg.other.direct@example.test',
+            'password' => bcrypt('password123'),
+            'status' => 'ACTIVE',
+        ]);
+
+        $ownDraft = $this->createActivity($direction, $sg, 'DRAFT', '2026-12-01 09:00:00', '2026-12-01 10:00:00', true);
+        $ownPublished = $this->createActivity($direction, $sg, 'PUBLISHED', '2026-12-02 09:00:00', '2026-12-02 10:00:00', true);
+        $foreignDraft = $this->createActivity($direction, $director, 'DRAFT');
+        $foreignPublished = $this->createActivity($direction, $director, 'PUBLISHED', '2026-12-03 09:00:00');
+        $otherSgDraft = $this->createActivity($direction, $otherSg, 'DRAFT');
+        $this->assertTrue($sg->canManageActivity($ownDraft));
+        $this->assertTrue($sg->canManageActivity($ownPublished));
+        $this->assertTrue(Gate::forUser($sg)->allows('manage', $ownDraft));
+        $this->assertSame($direction->id, $ownDraft->direction_id);
+
+        $ownFormResponse = $this->actingAs($sg, 'web')
+            ->withoutMiddleware(TrackUserSession::class)
+            ->get(route('sg.activities.updateFormulaire', [
+                'direction' => $direction->id,
+                'activity_id' => $ownDraft->id,
+            ]));
+        $this->assertSame(
+            200,
+            $ownFormResponse->getStatusCode(),
+            $ownFormResponse->exception?->getMessage() ?? $ownFormResponse->getContent(),
+        );
+
+        $this->put(route('sg.activities.update', [
+            'direction' => $direction,
+            'activity_id' => $ownPublished->id,
+        ]), [
+            'title' => 'Own published updated',
+            'priority' => 'NORMAL',
+            'start_date' => '2026-12-02',
+            'has_time' => '1',
+            'start_time' => '09:00',
+            'end_time' => '10:00',
+        ])->assertRedirect(route('sg.directions.show', $direction));
+
+        $this->post(route('sg.activities.publish', [
+            'direction' => $direction,
+            'activity_id' => $ownDraft->id,
+        ]))->assertRedirect();
+
+        $this->patch(route('sg.activities.archive', [
+            'direction' => $direction,
+            'activity_id' => $ownPublished->id,
+        ]))->assertRedirect(route('sg.directions.show', $direction));
+
+        foreach ([$foreignDraft, $foreignPublished, $otherSgDraft] as $foreignActivity) {
+            $this->get(route('sg.activities.updateFormulaire', [
+                'direction' => $direction,
+                'activity_id' => $foreignActivity->id,
+            ]))->assertForbidden();
+
+            $foreignUpdateUrl = route('sg.activities.update', [
+                'direction' => $direction,
+                'activity_id' => $foreignActivity->id,
+            ]);
+            $foreignUpdateResponse = $this->put($foreignUpdateUrl, [
+                'title' => 'Forbidden update',
+                'priority' => 'NORMAL',
+                'has_time' => '0',
+            ]);
+            $foreignUpdateResponse->assertForbidden();
+
+            $this->post(route('sg.activities.publish', [
+                'direction' => $direction,
+                'activity_id' => $foreignActivity->id,
+            ]))->assertForbidden();
+
+            $this->patch(route('sg.activities.archive', [
+                'direction' => $direction,
+                'activity_id' => $foreignActivity->id,
+            ]))->assertForbidden();
+
+            $this->delete(route('sg.activities.delete', [
+                'direction' => $direction,
+                'activity_id' => $foreignActivity->id,
+            ]))->assertForbidden();
+        }
+
+        $ownDelete = $this->createActivity($direction, $sg, 'DRAFT');
+        $this->delete(route('sg.activities.delete', [
+            'direction' => $direction,
+            'activity_id' => $ownDelete->id,
+        ]))->assertRedirect(route('sg.directions.show', $direction));
+        $this->assertSoftDeleted($ownDelete);
     }
 
     public function test_admin_cannot_use_director_activity_update_route(): void

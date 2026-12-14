@@ -46,22 +46,26 @@
         </x-form.field>
 
         <x-form.field name="color" label="Couleur" required>
-            <input
-                class="form-control"
-                id="color"
-                type="color"
-                value="{{ $pickerColor }}"
-                data-category-color-input
-                required
-                @if ($errors->has('color')) aria-invalid="true" aria-describedby="color-error" @endif
-            >
-            <input type="hidden" name="color" value="{{ $previewColor }}" data-category-color-value>
-            <span
-                data-category-color-preview
-                role="img"
-                aria-label="Aperçu de la couleur {{ $previewColor }}"
-                style="display:inline-block;margin-top:.5rem;padding:.3rem .6rem;border:1px solid #64748b;border-radius:.375rem;background-color:{{ $previewColor }}"
-            >{{ strtoupper($pickerColor) }}</span>
+            <div class="color-input" >
+                <input
+                    class="color-input-choice"
+                    id="color"
+                    type="color"
+                    value="{{ $pickerColor }}"
+                    data-category-color-input
+                    required
+                    @if ($errors->has('color')) aria-invalid="true" aria-describedby="color-error" @endif
+                >
+                <input type="hidden" name="color" class =" from-control-color-input" value="{{ $previewColor }}" data-category-color-value
+                >
+
+                <span
+                    data-category-color-preview
+                    role="img"
+                    aria-label="Aperçu de la couleur {{ $previewColor }}"
+                    style="display:inline-block;margin-top:.5rem;padding:.3rem .6rem;border:1px solid #1087d6;border-radius:.375rem;background-color:{{ $previewColor }}"
+                >{{ strtoupper($pickerColor) }}</span>
+            </div>
         </x-form.field>
 
         <x-form.field name="is_active" label="Statut">

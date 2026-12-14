@@ -1,12 +1,14 @@
 <x-layouts.app
     :title="$pageTitle"
-    description="Bienvenue dans votre espace de travail."
+
     eyebrow="Espace directeur"
 >
-    <section>
+    <section class="director-planning-dashboard">
+        <div class="director-event"></div>
         <div id="calendar"></div>
+        <script type="application/json" data-calendar-events>
+            {!! Illuminate\Support\Js::encode($calendarEvents) !!}
+        </script>
     </section>
+    <livewire:activity-modal />
 </x-layouts.app>
-@push('scripts')
-<script>
-</script>

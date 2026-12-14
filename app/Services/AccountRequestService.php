@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AccountRequest;
+use App\Models\AuditLog;
 use App\Models\Direction;
 use App\Models\Role;
 use App\Models\User;
@@ -135,13 +136,26 @@ class AccountRequestService
             }
 
             $audit = app(AccountAuditService::class);
-            $audit->record($reviewer, 'user.created_from_account_request', $user, [
-                'account_request_id' => $request->id,
-                'role_id' => $user->role_id,
-                'role_code' => $role->code,
-                'direction_id' => $user->direction_id,
-                'status' => $user->status,
-            ]);
+            $user->load(['role', 'direction']);
+            $audit->record(
+                $reviewer,
+                'user.created_from_account_request',
+                $user,
+                [
+                    'before' => null,
+                    'after' => [
+                        'name' => $user->name,
+                        'firstname' => $user->firstname,
+                        'email' => $user->email,
+                        'role_id' => $user->role_id,
+                        'role_code' => $role->code,
+                        'direction_id' => $user->direction_id,
+                        'direction_name' => $user->direction?->name,
+                        'status' => $user->status,
+                    ],
+                ],
+                AuditLog::CLASSIFICATION_ACCOUNTS,
+            );
             $audit->record($reviewer, 'account_request.approved', $request, [
                 'created_user_id' => $user->id,
                 'requested_role_id' => $request->requested_role_id,

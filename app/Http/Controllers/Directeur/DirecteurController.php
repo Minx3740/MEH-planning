@@ -10,10 +10,24 @@ use Illuminate\View\View;
 
 class DirecteurController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
+        abort_if($user->direction_id === null, 403);
+
+        $direction = Direction::query()->findOrFail($user->direction_id);
+
+        $calendarEvents = Activity::query()
+            ->where('direction_id', $direction->id)
+            ->where('status', 'PUBLISHED')
+            ->get(['id', 'title', 'start_at', 'end_at', 'has_time'])
+            ->map(fn (Activity $activity): array => $this->toCalendarEvent($activity))
+            ->values();
+
         return view('dashboard.director.home', [
             'pageTitle' => 'Accueil de la direction',
+            'calendarEvents' => $calendarEvents,
         ]);
     }
 
@@ -38,16 +52,71 @@ class DirecteurController extends Controller
                 ->count(),
         ];
 
-        $activities = (clone $activityQuery)
+        $publishedActivitiesQuery = (clone $activityQuery)
+            ->where('status', 'PUBLISHED');
+
+        $activities = (clone $publishedActivitiesQuery)
             ->with(['creator.role', 'category'])
             ->orderByDesc('created_at')
             ->paginate(12)
             ->withQueryString();
 
+        $calendarEvents = (clone $publishedActivitiesQuery)
+            ->get(['id', 'title', 'start_at', 'end_at', 'has_time'])
+            ->map(fn (Activity $activity): array => $this->toCalendarEvent($activity))
+            ->values();
+
         return view('dashboard.director.activities.index', [
             'user' => $user,
             'pageTitle' => 'Activités de la direction',
             'activityStats' => $activityStats,
+            'activities' => $activities,
+            'calendarEvents' => $calendarEvents,
+            'direction' => $direction,
+        ]);
+    }
+
+    /**
+     * @return array{id: int, title: string, start: ?string, end: ?string, allDay: bool}
+     */
+    private function toCalendarEvent(Activity $activity): array
+    {
+        $allDay = ! $activity->has_time;
+
+        return [
+            'id' => $activity->id,
+            'title' => $activity->title,
+            'start' => $allDay
+                ? $activity->start_at?->toDateString()
+                : $activity->start_at?->toIso8601String(),
+            'end' => $activity->end_at === null
+                ? null
+                : ($allDay
+                    ? $activity->end_at->copy()->addDay()->toDateString()
+                    : $activity->end_at->toIso8601String()),
+            'allDay' => $allDay,
+        ];
+    }
+
+    public function draftActivities(Request $request): View
+    {
+        $user = $request->user();
+
+        abort_if($user->direction_id === null, 403);
+
+        $direction = Direction::query()->findOrFail($user->direction_id);
+        $activities = Activity::query()
+            ->where('direction_id', $direction->id)
+            ->where('status', 'DRAFT')
+            ->whereNull('archived_at')
+            ->with(['creator.role', 'category'])
+            ->orderByDesc('created_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('dashboard.director.activities.drafts', [
+            'user' => $user,
+            'pageTitle' => 'Activités en brouillon',
             'activities' => $activities,
             'direction' => $direction,
         ]);

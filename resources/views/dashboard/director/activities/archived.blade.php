@@ -1,19 +1,11 @@
-cha<x-layouts.app
+<x-layouts.app
     :title="$pageTitle"
-    description="Consultez et restaurez les activités archivées de votre direction."
-    eyebrow="Archives"
->
-    <section class="dashboard-welcome">
-        <a class="app-button app-button--secondary" href="{{ route('director.activities.index') }}">
-            Retour aux activités
-        </a>
-    </section>
+    eyebrow="Activités archivées">
 
     <section class="dashboard-section" aria-labelledby="archived-activities-heading">
         <div class="dashboard-section__heading">
             <div>
                 <p class="dashboard-section__eyebrow">{{ $direction->name }}</p>
-                <h2 id="archived-activities-heading">Activités archivées</h2>
             </div>
             <span class="dashboard-section__count">
                 {{ number_format($activities->total()) }} au total
